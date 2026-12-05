@@ -296,6 +296,100 @@
   .success-fallback{margin-top:22px;font-size:11.5px;color:var(--gray-600);line-height:1.7}
   .success-fallback a{color:var(--black);border-bottom:1px solid var(--gray-400);padding-bottom:1px;font-weight:500}
 
+  /* ---------- 맞춤 추천 응답 모드 (?pick=) ---------- */
+  body.pick-mode .hero,
+  body.pick-mode .form-section,
+  body.pick-mode .success-wrap{display:none !important}
+  .pick-hero{background:var(--black);color:#fff;padding:clamp(28px,5vw,52px) 0 clamp(24px,4vw,38px);position:relative;overflow:hidden}
+  .pick-hero::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:linear-gradient(rgba(255,255,255,0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.05) 1px,transparent 1px);
+    background-size:56px 56px;
+    mask-image:radial-gradient(120% 90% at 82% 0%,#000 0%,transparent 68%);
+    -webkit-mask-image:radial-gradient(120% 90% at 82% 0%,#000 0%,transparent 68%)}
+  .pick-hero .wrap{position:relative;z-index:1}
+  .pick-eyebrow{display:inline-flex;align-items:center;gap:9px;font-family:var(--font-display);font-size:11px;font-weight:700;
+    letter-spacing:.26em;color:var(--lime);text-transform:uppercase;margin-bottom:16px}
+  .pick-eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--lime)}
+  .pick-hero h1{font-size:clamp(25px,5vw,40px);color:#fff;margin-bottom:12px;word-break:keep-all}
+  .pick-hero h1 em{font-style:normal;color:var(--lime)}
+  .pick-hero .lead{font-size:clamp(13px,2vw,15px);font-weight:300;line-height:1.85;color:rgba(255,255,255,.74);max-width:580px;word-break:keep-all}
+  .pick-body{padding:clamp(20px,3.6vw,40px) 0 clamp(56px,8vw,88px);background:var(--paper-soft)}
+  .pick-stack{display:flex;flex-direction:column;gap:14px;max-width:680px;margin:0 auto}
+  .pick-card{background:var(--paper);border:1.5px solid var(--black);border-radius:6px;padding:clamp(15px,3.4vw,24px)}
+  .pick-card h2{font-size:clamp(16px,3vw,19px);font-weight:900;letter-spacing:-.035em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .pick-card h2 .cnt{font-family:var(--font-display);font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--gray-600)}
+  .pick-card .cap{font-size:12px;color:var(--gray-600);margin-top:6px;font-weight:300;line-height:1.65;word-break:keep-all}
+  .glist{display:flex;flex-direction:column;gap:9px;margin-top:13px}
+  .gcard{position:relative;display:block;width:100%;text-align:left;font-family:inherit;color:inherit;
+    background:var(--paper);border:1.5px solid #D8D8D4;border-radius:8px;padding:15px 44px 13px 15px;cursor:pointer;
+    transition:border-color .16s ease,background .16s ease,transform .16s ease;-webkit-tap-highlight-color:transparent}
+  .gcard:hover{border-color:var(--black);transform:translateY(-1px)}
+  .gcard[aria-pressed="true"]{border-color:var(--black);background:#F7FFF4;box-shadow:0 0 0 2px var(--lime)}
+  .gcard .nm{font-family:var(--font-display);font-size:16.5px;font-weight:800;letter-spacing:.01em;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .gcard .morph{display:block;font-size:13px;font-weight:700;margin-top:3px;color:var(--gray-900);word-break:keep-all}
+  .gcard .meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+  .gcard .tag{font-size:11px;font-weight:600;color:var(--gray-900);background:var(--paper-soft);border:1px solid var(--line);border-radius:999px;padding:3px 9px;line-height:1.35}
+  .gcard .tag.hi{background:var(--lime);border-color:var(--black);color:var(--black)}
+  .gcard .tag.tail{background:#FFF3F1;border-color:#EFC7C0;color:var(--error)}
+  .gcard .lin{display:block;font-size:11.5px;color:var(--gray-600);margin-top:8px;line-height:1.5;word-break:keep-all}
+  .gcard .price{display:block;font-family:var(--font-display);font-size:17.5px;font-weight:800;margin-top:10px;letter-spacing:-.01em;
+    font-variant-numeric:tabular-nums}
+  .gcard .price.q{font-size:13px;font-weight:700;color:var(--gray-600);font-family:var(--font-sans)}
+  .gcard .ck{position:absolute;right:13px;top:14px;width:22px;height:22px;border-radius:6px;border:1.5px solid #C9C9C4;
+    display:grid;place-items:center;font-size:13px;font-weight:900;color:transparent;background:#fff}
+  .gcard[aria-pressed="true"] .ck{background:var(--black);border-color:var(--black);color:var(--lime)}
+  .pick-memo{margin-top:13px;padding:11px 13px;border-left:3px solid var(--lime);background:var(--paper-soft);
+    font-size:12.5px;line-height:1.65;color:var(--gray-900);word-break:keep-all}
+  .pick-memo b{font-weight:800;color:var(--black);display:block;font-size:11px;letter-spacing:.04em;margin-bottom:3px}
+  .acts{display:grid;gap:8px;margin-top:13px}
+  .actbtn{display:flex;align-items:center;gap:11px;width:100%;text-align:left;font-family:inherit;
+    background:var(--paper);border:1.5px solid var(--black);border-radius:999px;padding:13px 17px;
+    font-size:14.5px;font-weight:700;color:var(--black);cursor:pointer;transition:background .16s ease,color .16s ease;
+    -webkit-tap-highlight-color:transparent}
+  .actbtn .em{font-size:17px;line-height:1;flex:none}
+  .actbtn .tx{display:block;min-width:0}
+  .actbtn .sub{display:block;font-size:11.5px;font-weight:400;color:var(--gray-600);margin-top:2px;line-height:1.4}
+  .actbtn[aria-pressed="true"]{background:var(--black);color:#fff}
+  .actbtn[aria-pressed="true"] .sub{color:rgba(255,255,255,.66)}
+  .actbtn.approve{background:var(--lime);box-shadow:3px 3px 0 var(--black);border-color:var(--black);color:var(--black)}
+  .actbtn.approve[aria-pressed="true"]{background:var(--lime);color:var(--black);box-shadow:1px 1px 0 var(--black)}
+  .actbtn.approve[aria-pressed="true"] .sub{color:rgba(11,11,11,.62)}
+  .payzone{margin-top:12px;padding:14px;border:1.5px dashed var(--black);border-radius:6px;background:#F7FFF4}
+  .payzone .lab{font-size:12.5px;font-weight:800;letter-spacing:-.01em;margin-bottom:2px}
+  .payzone .hint2{font-size:11.5px;color:var(--gray-600);font-weight:300;line-height:1.55;margin-bottom:9px}
+  .paybtn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font-family:inherit;border:1.5px solid #D8D8D4;
+    border-radius:8px;background:#fff;padding:12px 14px;font-size:14px;font-weight:700;color:var(--black);cursor:pointer;
+    transition:border-color .16s ease,box-shadow .16s ease;-webkit-tap-highlight-color:transparent}
+  .paybtn + .paybtn{margin-top:7px}
+  .paybtn[aria-pressed="true"]{border-color:var(--black);box-shadow:0 0 0 2px var(--lime)}
+  .paybtn .em{font-size:16px;line-height:1;flex:none}
+  .paybtn .sub{display:block;font-size:11.5px;font-weight:400;color:var(--gray-600);margin-top:2px}
+  .pick-note{margin-top:12px}
+  .pick-note label{display:block;font-size:12.5px;font-weight:700;margin-bottom:7px;letter-spacing:-.01em}
+  .pick-note textarea{min-height:92px;font-size:14px}
+  .pick-err{display:none;margin-top:9px;font-size:12.5px;color:var(--error);font-weight:600;line-height:1.5}
+  .pick-err.show{display:block}
+  .pick-contact{display:grid;gap:12px;margin-top:12px}
+  .pick-contact .field{margin:0}
+  .pick-contact input{font-size:15px}
+  .pick-submit{margin-top:16px;display:flex;flex-direction:column;gap:9px}
+  .pick-submit .btn-primary{width:100%}
+  .pick-submit .note{font-size:11.5px;color:var(--gray-600);font-weight:300;text-align:center;line-height:1.6}
+  .pick-done{max-width:580px;margin:0 auto;background:var(--paper);border:1.5px solid var(--black);border-radius:6px;
+    padding:clamp(28px,6vw,46px) clamp(20px,5vw,40px);text-align:center;box-shadow:8px 8px 0 var(--black)}
+  .pick-done .ic{width:58px;height:58px;margin:0 auto 20px;border-radius:50%;display:grid;place-items:center;
+    background:var(--lime);border:1.5px solid var(--black);font-size:26px}
+  .pick-done h2{font-size:clamp(20px,4vw,26px);margin-bottom:12px}
+  .pick-done p{font-size:14px;font-weight:300;line-height:1.8;color:var(--gray-900);word-break:keep-all}
+  .pick-done .sum{margin-top:16px;padding:12px 14px;border:1px solid var(--line);border-radius:5px;background:var(--paper-soft);
+    font-size:12.5px;line-height:1.7;text-align:left;color:var(--gray-900);white-space:pre-wrap;word-break:keep-all}
+  .pick-done .acts2{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin-top:22px}
+  .pick-done .tagline{margin-top:16px;font-family:var(--font-display);font-size:10px;font-weight:700;letter-spacing:.22em;color:var(--gray-400);text-transform:uppercase}
+  @media (max-width:560px){
+    .pick-done{box-shadow:5px 5px 0 var(--black)}
+    .actbtn{font-size:14px;padding:12px 15px}
+  }
+
   [hidden]{display:none !important}
 
   @media (max-width:760px){
@@ -546,6 +640,129 @@
       </div>
     </div>
   </section>
+
+  <!-- ================= 맞춤 추천 응답 모드 (?pick=) ================= -->
+  <section id="pickView" hidden>
+    <div class="pick-hero">
+      <div class="wrap">
+        <p class="pick-eyebrow">Geckodonia · Pick</p>
+        <h1><em id="pickName">고객</em>님을 위한<br>맞춤 추천 개체</h1>
+        <p class="lead" id="pickLead">대표가 직접 고른 분양 가능 개체입니다. 마음에 드는 개체를 골라 주세요.</p>
+      </div>
+    </div>
+
+    <div class="pick-body">
+      <div class="wrap">
+        <div class="pick-stack" id="pickStack">
+          <div class="pick-card">
+            <h2>🦎 추천 개체 <span class="cnt" id="pickCount"></span></h2>
+            <p class="cap" id="pickPickCap">여러 마리 중 마음에 드는 개체를 눌러 선택해 주세요. 하나만 골라도 좋아요.</p>
+            <div class="glist" id="pickGeckos"></div>
+            <div class="pick-memo" id="pickMemo" hidden><b>대표님 메모</b><span id="pickMemoText"></span></div>
+          </div>
+
+          <div class="pick-card">
+            <h2>어떻게 할까요?</h2>
+            <p class="cap">아래에서 하나를 골라 주세요. 선택에 따라 다음 단계가 달라집니다.</p>
+            <div class="acts" id="pickActs" role="group" aria-label="추천 응답 선택">
+              <button class="actbtn approve" type="button" data-act="approve" aria-pressed="false">
+                <span class="em" aria-hidden="true">✅</span>
+                <span class="tx">이 개체로 진행할게요<span class="sub">승인하면 결제 방법을 고를 수 있어요</span></span>
+              </button>
+              <button class="actbtn" type="button" data-act="again" aria-pressed="false">
+                <span class="em" aria-hidden="true">🔄</span>
+                <span class="tx">다른 개체 추천받기<span class="sub">원하시는 조건을 알려 주시면 다시 골라 드려요</span></span>
+              </button>
+              <button class="actbtn" type="button" data-act="hold" aria-pressed="false">
+                <span class="em" aria-hidden="true">⏸️</span>
+                <span class="tx">보류하기<span class="sub">지금은 결정하지 않고 나중에 다시 볼게요</span></span>
+              </button>
+              <button class="actbtn" type="button" data-act="ask" aria-pressed="false">
+                <span class="em" aria-hidden="true">💬</span>
+                <span class="tx">질문 · 피드백 남기기<span class="sub">궁금한 점이나 바꿨으면 하는 점을 남겨 주세요</span></span>
+              </button>
+            </div>
+
+            <div class="payzone" id="pickPay" hidden>
+              <p class="lab">결제 방법을 골라 주세요 <span style="color:var(--error)">*</span></p>
+              <p class="hint2">방문 결제는 매장에서, 피들 결제는 피들(feedle.me) 매물 링크로 진행됩니다.</p>
+              <button class="paybtn" type="button" data-pay="visit" aria-pressed="false">
+                <span class="em" aria-hidden="true">🏪</span>
+                <span class="tx">방문 결제<span class="sub">게코도니아 매장에서 직접 보고 결제</span></span>
+              </button>
+              <button class="paybtn" type="button" data-pay="feedle" aria-pressed="false">
+                <span class="em" aria-hidden="true">🦎</span>
+                <span class="tx">피들(Feedle) 결제<span class="sub">피들 매물 주소를 받아 온라인으로 결제</span></span>
+              </button>
+            </div>
+
+            <div class="pick-note" id="pickNoteWrap" hidden>
+              <label for="pickNote" id="pickNoteLabel">남기실 내용</label>
+              <textarea id="pickNote" rows="4" maxlength="900"></textarea>
+            </div>
+            <p class="pick-err" id="pickErr" role="alert"></p>
+          </div>
+
+          <div class="pick-card">
+            <h2>연락처 확인</h2>
+            <p class="cap">보내 주시면 대표가 확인하고 바로 연락드립니다. 필요하면 고쳐 주세요.</p>
+            <div class="pick-contact">
+              <div class="field">
+                <label class="field-label" for="pickCustName">성함 <span class="req" aria-hidden="true">*</span></label>
+                <input type="text" id="pickCustName" autocomplete="name" maxlength="50" placeholder="성함을 입력해 주세요">
+              </div>
+              <div class="field">
+                <label class="field-label" for="pickCustPhone">연락처 <span class="req" aria-hidden="true">*</span></label>
+                <input type="tel" id="pickCustPhone" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000">
+              </div>
+              <div class="field">
+                <label class="field-label" for="pickCustEmail">이메일 <span class="opt">선택</span></label>
+                <input type="email" id="pickCustEmail" autocomplete="email" inputmode="email" maxlength="80" placeholder="example@email.com">
+              </div>
+            </div>
+            <div class="consent" id="pickConsentBox" style="margin-top:14px">
+              <div class="consent-row">
+                <input type="checkbox" id="pickAgree">
+                <label for="pickAgree"><span class="req" aria-hidden="true">*</span> 상담 안내 및 일정 조율을 위한 성함·연락처·문의 내용 수집·이용에 동의합니다.</label>
+              </div>
+            </div>
+            <div class="pick-submit">
+              <button type="button" class="btn-primary" id="pickSubmit">
+                <span id="pickSubmitLabel">추천 응답 보내기</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <p class="note">보내 주신 내용은 대표가 바로 확인합니다. 급하시면 <a href="tel:01081036240" style="text-decoration:underline">010-8103-6240</a>으로 전화 주세요.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="pick-done" id="pickDone" hidden>
+          <div class="ic" aria-hidden="true">🦎</div>
+          <h2 id="pickDoneTitle">추천 응답이 전달되었습니다</h2>
+          <p id="pickDoneText">남겨 주신 내용을 대표가 확인하고 바로 연락드리겠습니다.</p>
+          <div class="sum" id="pickDoneSum"></div>
+          <div class="acts2">
+            <a class="btn-ghost btn-ghost--solid" href="tel:01081036240">📞 전화로 상담하기</a>
+            <button type="button" class="btn-ghost" id="pickAgainBtn">다시 선택하기</button>
+          </div>
+          <p class="tagline">GECKODONIA · Create New Pet</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 추천 응답 → 게코도니아 구글 폼 전송용 (숨김) -->
+    <form id="pickForm" hidden
+          action="https://docs.google.com/forms/d/e/1FAIpQLSdocZAXOMcL30yjavIspvbHgyxvpUe-rU5XXnYhHBwfc3QYDA/formResponse"
+          method="POST" target="gform_target">
+      <input type="hidden" name="entry.1797011500" value="파충류 입양">
+      <input type="hidden" name="entry.2103664360" value="">
+      <input type="hidden" name="entry.1944180572" value="">
+      <input type="hidden" name="entry.758118507" value="">
+      <input type="hidden" name="entry.288590079" value="">
+      <input type="hidden" name="entry.1163121249" value="">
+      <input type="hidden" name="entry.191935676" value="상담 안내 및 일정 조율을 위한 성함·연락처·문의 내용 수집·이용에 동의합니다.">
+    </form>
+  </section>
 </main>
 
 <footer class="site-foot">
@@ -790,6 +1007,343 @@
 
   var y = document.getElementById("year");
   if (y) y.textContent = String(new Date().getFullYear());
+})();
+</script>
+
+<script>
+/* ==========================================================
+   맞춤 추천 응답 모드 — URL이 ?pick=<base64url> 일 때만 동작
+   기존 상담 폼/히어로는 그대로 두고, 이 모드에서만 숨긴다.
+   ========================================================== */
+(function () {
+  "use strict";
+
+  var raw = null;
+  try { raw = new URLSearchParams(window.location.search).get("pick"); } catch (e) { raw = null; }
+  if (!raw) return;
+
+  function b64urlToText(s) {
+    var t = String(s).replace(/-/g, "+").replace(/_/g, "/").replace(/\s/g, "");
+    while (t.length % 4) t += "=";
+    var bin = window.atob(t);
+    try {
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder("utf-8").decode(bytes);
+    } catch (e) {
+      return decodeURIComponent(escape(bin));
+    }
+  }
+
+  var DATA = null;
+  try { DATA = JSON.parse(b64urlToText(raw)); } catch (e) { DATA = null; }
+  if (!DATA || !DATA.g || !DATA.g.length) return;
+
+  var GECKOS = DATA.g.filter(function (g) { return g && (g.id || g.morph); });
+  if (!GECKOS.length) return;
+
+  document.body.classList.add("pick-mode");
+  var view = document.getElementById("pickView");
+  if (!view) return;
+  view.hidden = false;
+  document.title = "🦎 맞춤 추천 개체 | GECKODONIA";
+
+  function $(s) { return document.querySelector(s); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function sexK(v) { return ({ male: "수컷", female: "암컷", unseen: "미확인", unsexed: "미구분" })[v] || v || ""; }
+  function sizeK(v) {
+    return ({ adult: "성체", "semi adult": "준성체", juvernile: "유체", juvenile: "유체",
+      hatchling: "해칭", baby: "베이비" })[String(v || "").toLowerCase().trim()] || (v || "");
+  }
+  function gradeK(v) {
+    return ({ high: "하이퀄", normal: "노멀", below: "이하퀄" })[String(v || "").toLowerCase().trim()] || "";
+  }
+  function won(v) {
+    var n = Number(v || 0);
+    if (!n) return "분양가 문의";
+    return String(n.toLocaleString("ko-KR")) + "원";
+  }
+  function digits(v) { return String(v || "").replace(/[^0-9]/g, ""); }
+
+  var SELECTED = {};
+  var ACTION = "";   /* approve | again | hold | ask */
+  var PAY = "";      /* visit | feedle */
+  var submitting = false;
+
+  var geckoBox = $("#pickGeckos");
+  var countEl = $("#pickCount");
+  var memoBox = $("#pickMemo");
+  var actsBox = $("#pickActs");
+  var payBox = $("#pickPay");
+  var noteWrap = $("#pickNoteWrap");
+  var noteLabel = $("#pickNoteLabel");
+  var noteEl = $("#pickNote");
+  var errEl = $("#pickErr");
+  var nameEl = $("#pickCustName");
+  var phoneEl = $("#pickCustPhone");
+  var emailEl = $("#pickCustEmail");
+  var agreeEl = $("#pickAgree");
+  var consentBox = $("#pickConsentBox");
+  var submitBtn = $("#pickSubmit");
+  var submitLabel = $("#pickSubmitLabel");
+  var stack = $("#pickStack");
+  var doneCard = $("#pickDone");
+
+  /* ---------- 머리말 ---------- */
+  var nm = String(DATA.n || "").trim();
+  $("#pickName").textContent = nm || "고객";
+  if (nm) $("#pickLead").textContent = nm + "님, 대표가 직접 고른 분양 가능 개체 " + GECKOS.length + "마리입니다. 마음에 드는 개체를 골라 주세요.";
+  countEl.textContent = GECKOS.length + "마리";
+  if (GECKOS.length === 1) $("#pickPickCap").textContent = "아래 개체를 확인하고, 마음에 드시면 그대로 진행해 주세요.";
+  if (String(DATA.m || "").trim()) {
+    memoBox.hidden = false;
+    $("#pickMemoText").textContent = String(DATA.m).trim();
+  }
+  if (nameEl) nameEl.value = nm;
+  if (phoneEl) phoneEl.value = String(DATA.p || "").trim();
+  if (emailEl) emailEl.value = String(DATA.e || "").trim();
+
+  /* ---------- 개체 카드 ---------- */
+  function gidOf(g, i) { return String(g.id || ("PICK" + (i + 1))); }
+  function renderGeckos() {
+    geckoBox.innerHTML = GECKOS.map(function (g, i) {
+      var id = gidOf(g, i);
+      var tags = [];
+      if (g.sex) tags.push('<span class="tag">' + esc(sexK(g.sex)) + "</span>");
+      if (g.size) tags.push('<span class="tag">' + esc(sizeK(g.size)) + "</span>");
+      var grade = gradeK(g.grade);
+      if (grade) tags.push('<span class="tag' + (grade === "하이퀄" ? " hi" : "") + '">' + esc(grade) + "</span>");
+      if (g.tail) tags.push('<span class="tag tail">🩹 ' + esc(g.tail) + "</span>");
+      var spec = [g.morph, g.color].filter(Boolean).join(" · ");
+      var lin = [g.sire ? "부 " + g.sire : "", g.dam ? "모 " + g.dam : ""].filter(Boolean).join(" × ");
+      return '<button class="gcard" type="button" data-gid="' + esc(id) + '" aria-pressed="' +
+        (SELECTED[id] ? "true" : "false") + '">' +
+        '<span class="ck" aria-hidden="true">✓</span>' +
+        '<span class="nm">' + esc(id) + "</span>" +
+        (spec ? '<span class="morph">' + esc(spec) + "</span>" : "") +
+        (tags.length ? '<span class="meta">' + tags.join("") + "</span>" : "") +
+        (lin ? '<span class="lin">혈통 · ' + esc(lin) + "</span>" : "") +
+        '<span class="price' + (Number(g.value || 0) ? "" : " q") + '">' + esc(won(g.value)) + "</span>" +
+        "</button>";
+    }).join("");
+  }
+  function selectedList() {
+    return GECKOS.map(function (g, i) { return gidOf(g, i); })
+      .filter(function (id) { return !!SELECTED[id]; });
+  }
+  function toggleGecko(id) {
+    if (!id) return;
+    if (SELECTED[id]) delete SELECTED[id]; else SELECTED[id] = true;
+    renderGeckos();
+    clearErr();
+  }
+
+  /* ---------- 액션 ---------- */
+  var NOTE_META = {
+    again: { label: "다시 추천받고 싶은 조건을 적어 주세요", ph: "예) 성체 수컷 / 50만 원 이하 / 달마시안 계열로 보고 싶어요" },
+    hold:  { label: "보류하시는 이유나 다시 연락받으실 시기 (선택)", ph: "예) 다음 주에 다시 볼게요" },
+    ask:   { label: "궁금하신 점을 적어 주세요", ph: "예) 사육 온도는 어떻게 맞추나요? / 수컷으로 확인된 개체인가요?" }
+  };
+  function setAction(kind) {
+    ACTION = kind;
+    if (kind !== "approve") PAY = "";
+    Array.prototype.forEach.call(actsBox.querySelectorAll("[data-act]"), function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-act") === kind ? "true" : "false");
+    });
+    Array.prototype.forEach.call(payBox.querySelectorAll("[data-pay]"), function (b) {
+      b.setAttribute("aria-pressed", "false");
+    });
+    payBox.hidden = kind !== "approve";
+    if (kind === "approve") {
+      noteWrap.hidden = true;
+      noteEl.value = "";
+    } else if (NOTE_META[kind]) {
+      noteWrap.hidden = false;
+      noteLabel.innerHTML = NOTE_META[kind].label + (kind === "hold" ? "" : ' <span class="req" aria-hidden="true">*</span>');
+      noteEl.placeholder = NOTE_META[kind].ph;
+    }
+    clearErr();
+    var btn = payBox.querySelector("[data-pay]");
+    if (kind === "approve" && btn) {
+      try { payBox.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
+    }
+  }
+  function setPay(k) {
+    PAY = k;
+    Array.prototype.forEach.call(payBox.querySelectorAll("[data-pay]"), function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-pay") === k ? "true" : "false");
+    });
+    clearErr();
+  }
+
+  /* ---------- 오류 ---------- */
+  function showErr(msg) {
+    if (!errEl) return;
+    errEl.textContent = msg;
+    errEl.classList.add("show");
+    try { errEl.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
+  }
+  function clearErr() {
+    if (!errEl) return;
+    errEl.textContent = "";
+    errEl.classList.remove("show");
+  }
+
+  /* ---------- 응답 문구 ---------- */
+  function resultToken() {
+    if (ACTION === "approve") return PAY === "feedle" ? "승인(피들결제)" : "승인(방문결제)";
+    if (ACTION === "again") return "재추천요청";
+    if (ACTION === "hold") return "보류";
+    return "질문·피드백";
+  }
+  function describe(id) {
+    for (var i = 0; i < GECKOS.length; i++) {
+      if (gidOf(GECKOS[i], i) === id) {
+        var g = GECKOS[i];
+        return id + " (" + [g.morph, g.color].filter(Boolean).join(" ") +
+          (Number(g.value || 0) ? " · " + won(g.value) : "") + ")";
+      }
+    }
+    return id;
+  }
+  function summaryText() {
+    var L = [];
+    L.push("[추천 응답] 결과: " + resultToken());
+    var sel = selectedList();
+    if (sel.length) L.push("개체: " + sel.map(describe).join(" / "));
+    if (ACTION === "approve") L.push("결제방식: " + (PAY === "feedle" ? "피들(Feedle) 결제" : "방문 결제"));
+    var note = (noteEl.value || "").trim();
+    if (note) L.push((ACTION === "again" ? "희망사항" : "고객메모") + ": " + note.replace(/\s+/g, " "));
+    if (DATA.r) L.push("추천번호: " + DATA.r);
+    return L.join("\n");
+  }
+
+  /* ---------- 전송 ---------- */
+  function validate() {
+    if (!ACTION) return "어떻게 할지 하나를 골라 주세요.";
+    if (ACTION === "approve") {
+      if (!selectedList().length) return "진행할 개체를 위에서 먼저 선택해 주세요.";
+      if (!PAY) return "결제 방법(방문 결제 / 피들 결제)을 골라 주세요.";
+    }
+    if (!nameEl.value.trim()) return "성함을 입력해 주세요.";
+    if (digits(phoneEl.value).length < 9) return "연락 가능한 전화번호를 확인해 주세요.";
+    var em = emailEl.value.trim();
+    if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return "이메일 주소 형식을 확인해 주세요.";
+    var note = (noteEl.value || "").trim();
+    if (ACTION === "again" && note.length < 2) return "다시 추천받고 싶은 조건을 적어 주세요.";
+    if (ACTION === "ask" && note.length < 2) return "궁금하신 점을 적어 주세요.";
+    if (!agreeEl.checked) return "개인정보 수집·이용에 동의해 주세요.";
+    return "";
+  }
+
+  function send() {
+    if (submitting) return;
+    var bad = validate();
+    if (bad) {
+      if (!agreeEl.checked) consentBox.classList.add("is-invalid");
+      return showErr(bad);
+    }
+    consentBox.classList.remove("is-invalid");
+    submitting = true;
+    submitBtn.disabled = true;
+    submitLabel.textContent = "보내는 중…";
+
+    var text = summaryText();
+    var f = document.getElementById("pickForm");
+    f.querySelector('[name="entry.2103664360"]').value = nameEl.value.trim();
+    f.querySelector('[name="entry.1944180572"]').value = phoneEl.value.trim();
+    f.querySelector('[name="entry.758118507"]').value = emailEl.value.trim();
+    f.querySelector('[name="entry.288590079"]').value = String(DATA.pets || "").trim();
+    f.querySelector('[name="entry.1163121249"]').value = text;
+    f.querySelector('[name="entry.191935676"]').value =
+      "상담 안내 및 일정 조율을 위한 성함·연락처·문의 내용 수집·이용에 동의합니다.";
+
+    var iframe = document.getElementById("gform_target");
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      submitting = false;
+      submitBtn.disabled = false;
+      submitLabel.textContent = "추천 응답 보내기";
+      if (iframe) iframe.onload = null;
+      showDone(text);
+    }
+    if (iframe) iframe.onload = function () { if (submitting) finish(); };
+    f.submit();
+    window.setTimeout(function () { if (submitting) finish(); }, 3500);
+  }
+
+  function showDone(text) {
+    stack.hidden = true;
+    doneCard.hidden = false;
+    var t = "", d = "";
+    if (ACTION === "approve" && PAY === "feedle") {
+      t = "승인되었습니다 · 피들 결제";
+      d = "대표가 확인한 뒤 피들(feedle.me) 매물 주소를 보내드립니다. 주소를 받으시면 피들에서 결제를 마무리해 주세요.";
+    } else if (ACTION === "approve") {
+      t = "승인되었습니다 · 방문 결제";
+      d = "대표가 확인한 뒤 방문 일정을 안내드립니다. 오시는 날 매장에서 보고 결제하시면 됩니다.";
+    } else if (ACTION === "again") {
+      t = "다른 개체를 다시 골라 드릴게요";
+      d = "남겨 주신 조건으로 대표가 다시 추천해 드립니다. 조금만 기다려 주세요.";
+    } else if (ACTION === "hold") {
+      t = "보류로 접수되었습니다";
+      d = "지금은 결정하지 않고 그대로 두었습니다. 마음이 바뀌시면 언제든 연락 주세요.";
+    } else {
+      t = "질문이 전달되었습니다";
+      d = "대표가 확인하고 답변드리겠습니다.";
+    }
+    $("#pickDoneTitle").textContent = t;
+    $("#pickDoneText").textContent = d;
+    $("#pickDoneSum").textContent = text;
+    try { doneCard.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
+    var h = doneCard.querySelector("h2");
+    if (h) { h.setAttribute("tabindex", "-1"); try { h.focus({ preventScroll: true }); } catch (e2) {} }
+  }
+
+  /* ---------- 이벤트 ---------- */
+  geckoBox.addEventListener("click", function (e) {
+    var t = e.target;
+    while (t && t !== geckoBox && !(t.getAttribute && t.getAttribute("data-gid"))) t = t.parentNode;
+    if (t && t !== geckoBox && t.getAttribute) toggleGecko(t.getAttribute("data-gid"));
+  });
+  actsBox.addEventListener("click", function (e) {
+    var t = e.target;
+    while (t && t !== actsBox && !(t.getAttribute && t.getAttribute("data-act"))) t = t.parentNode;
+    if (t && t !== actsBox && t.getAttribute) setAction(t.getAttribute("data-act"));
+  });
+  payBox.addEventListener("click", function (e) {
+    var t = e.target;
+    while (t && t !== payBox && !(t.getAttribute && t.getAttribute("data-pay"))) t = t.parentNode;
+    if (t && t !== payBox && t.getAttribute) setPay(t.getAttribute("data-pay"));
+  });
+  agreeEl.addEventListener("change", function () {
+    if (agreeEl.checked) consentBox.classList.remove("is-invalid");
+    clearErr();
+  });
+  submitBtn.addEventListener("click", send);
+  phoneEl.addEventListener("blur", function () {
+    var d = digits(phoneEl.value);
+    if (d.length === 11 && d.slice(0, 3) === "010") phoneEl.value = d.slice(0, 3) + "-" + d.slice(3, 7) + "-" + d.slice(7);
+    else if (d.length === 10 && d.slice(0, 2) === "02") phoneEl.value = d.slice(0, 2) + "-" + d.slice(2, 6) + "-" + d.slice(6);
+    else if (d.length === 10) phoneEl.value = d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6);
+  });
+  var againBtn = $("#pickAgainBtn");
+  if (againBtn) againBtn.addEventListener("click", function () {
+    doneCard.hidden = true;
+    stack.hidden = false;
+    submitting = false;
+    try { stack.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+  });
+
+  /* 한 마리만 추천이면 미리 선택해 둔다 */
+  if (GECKOS.length === 1) SELECTED[gidOf(GECKOS[0], 0)] = true;
+  renderGeckos();
 })();
 </script>
 </body>
