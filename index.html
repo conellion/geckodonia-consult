@@ -396,6 +396,29 @@
     .actbtn{font-size:14px;padding:12px 15px}
   }
 
+  /* ---------- 방문 수령 예약 모드 (?pickup=) ---------- */
+  body.pickup-mode .hero,
+  body.pickup-mode .form-section,
+  body.pickup-mode .success-wrap{display:none !important}
+  .pk-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+  .pk-info .cell{border:1px solid var(--line);border-radius:5px;padding:10px 12px;background:var(--paper-soft);min-width:0}
+  .pk-info .k{font-family:var(--font-display);font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--gray-600);text-transform:uppercase}
+  .pk-info .v{font-size:14.5px;font-weight:800;letter-spacing:-.02em;margin-top:3px;word-break:break-all}
+  .pk-hours{margin-top:12px;padding:11px 13px;border-left:3px solid var(--lime);background:var(--paper-soft);
+    font-size:12.5px;font-weight:500;line-height:1.65;color:var(--gray-900)}
+  .pk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+  .pk-grid .field{margin:0;min-width:0}
+  .pk-grid input,.pk-grid select{font-size:15px;width:100%}
+  .pk-warn{display:none;margin-top:13px;padding:13px 15px;border:1.5px solid var(--error);border-radius:5px;
+    background:#FFF4F2;color:#8E2417;font-size:13px;font-weight:600;line-height:1.65;word-break:keep-all}
+  .pk-warn.show{display:block}
+  .pk-warn b{font-weight:900}
+  .pk-warn .fee{display:block;margin-top:6px;font-family:var(--font-display);font-size:17px;font-weight:800;letter-spacing:-.01em;color:var(--error)}
+  .pk-warn .sub{display:block;margin-top:3px;font-size:11.5px;font-weight:500;color:#A8503F}
+  @media (max-width:560px){
+    .pk-info,.pk-grid{grid-template-columns:1fr}
+  }
+
   [hidden]{display:none !important}
 
   @media (max-width:760px){
@@ -768,6 +791,112 @@
       <input type="hidden" name="entry.288590079" value="">
       <input type="hidden" name="entry.1163121249" value="">
       <input type="hidden" name="entry.191935676" value="상담 안내 및 일정 조율을 위한 성함·연락처·문의 내용 수집·이용에 동의합니다.">
+    </form>
+  </section>
+
+  <!-- ================= 방문 수령 예약 모드 (?pickup=) ================= -->
+  <section id="pickupView" hidden>
+    <div class="pick-hero">
+      <div class="wrap">
+        <p class="pick-eyebrow">Geckodonia · Pickup</p>
+        <h1><em id="pkName">고객</em>님의 <br>위탁 개체 방문 수령 예약</h1>
+        <p class="lead" id="pkLead">방문하실 날짜와 시간을 골라 주세요. 확인 후 대표가 안내드립니다.</p>
+      </div>
+    </div>
+
+    <div class="pick-body">
+      <div class="wrap">
+        <div class="pick-stack" id="pkStack">
+          <div class="pick-card">
+            <h2>🏠 위탁 개체 정보</h2>
+            <div class="pk-info">
+              <div class="cell"><div class="k">개체 코드</div><div class="v" id="pkPet">-</div></div>
+              <div class="cell"><div class="k">계약번호</div><div class="v" id="pkNo">-</div></div>
+              <div class="cell"><div class="k">위탁 기간</div><div class="v" id="pkPeriod">-</div></div>
+              <div class="cell"><div class="k">수령 장소</div><div class="v">게코도니아</div></div>
+            </div>
+            <div class="pk-hours">🕙 <b>수령 가능 시간</b> · 매일 10:00 ~ 21:00 (30분 단위)</div>
+          </div>
+
+          <div class="pick-card">
+            <h2>📅 방문 수령 일시</h2>
+            <p class="cap">방문하실 날짜와 시간을 골라 주세요. 위탁 만료일 이후를 고르시면 자동 연장과 추가 비용을 바로 안내해 드려요.</p>
+            <div class="pk-grid">
+              <div class="field">
+                <label class="field-label" for="pkDate">방문 날짜 <span class="req" aria-hidden="true">*</span></label>
+                <input type="date" id="pkDate">
+              </div>
+              <div class="field">
+                <label class="field-label" for="pkTime">방문 시간 <span class="req" aria-hidden="true">*</span></label>
+                <select id="pkTime"></select>
+              </div>
+            </div>
+            <div class="pk-warn" id="pkWarn" role="status" aria-live="polite"></div>
+            <p class="pick-err" id="pkErr" role="alert"></p>
+          </div>
+
+          <div class="pick-card">
+            <h2>연락처 확인</h2>
+            <p class="cap">보내 주시면 대표가 확인하고 안내드립니다. 필요하면 고쳐 주세요.</p>
+            <div class="pick-contact">
+              <div class="field">
+                <label class="field-label" for="pkCustName">성함 <span class="req" aria-hidden="true">*</span></label>
+                <input type="text" id="pkCustName" autocomplete="name" maxlength="50" placeholder="성함을 입력해 주세요">
+              </div>
+              <div class="field">
+                <label class="field-label" for="pkCustPhone">연락처 <span class="req" aria-hidden="true">*</span></label>
+                <input type="tel" id="pkCustPhone" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000">
+              </div>
+              <div class="field">
+                <label class="field-label" for="pkCustEmail">이메일 <span class="opt">선택</span></label>
+                <input type="email" id="pkCustEmail" autocomplete="email" inputmode="email" maxlength="80" placeholder="example@email.com">
+              </div>
+            </div>
+            <div class="pick-note" style="margin-top:14px">
+              <label for="pkNote">남기실 메모 <span class="opt">선택</span></label>
+              <textarea id="pkNote" rows="3" maxlength="600" placeholder="예: 퇴근 후 6시쯤 도착 / 주차 가능 여부 문의"></textarea>
+            </div>
+            <div class="consent" id="pkConsentBox" style="margin-top:14px">
+              <div class="consent-row">
+                <input type="checkbox" id="pkAgree">
+                <label for="pkAgree"><span class="req" aria-hidden="true">*</span> 방문 수령 일정 확정을 위한 성함·연락처·문의 내용 수집·이용에 동의합니다.</label>
+              </div>
+            </div>
+            <div class="pick-submit">
+              <button type="button" class="btn-primary" id="pkSubmit">
+                <span id="pkSubmitLabel">수령 예약 보내기</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <p class="note">보내 주신 일정은 대표가 확인하고 확정 안내를 드립니다. 급하시면 <a href="tel:01081036240" style="text-decoration:underline">010-8103-6240</a>으로 전화 주세요.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="pick-done" id="pkDone" hidden>
+          <div class="ic" aria-hidden="true">🏠</div>
+          <h2 id="pkDoneTitle">수령 예약이 전달되었습니다</h2>
+          <p id="pkDoneText">남겨 주신 일정을 대표가 확인하고 확정 안내를 드리겠습니다.</p>
+          <div class="sum" id="pkDoneSum"></div>
+          <div class="acts2">
+            <a class="btn-ghost btn-ghost--solid" href="tel:01081036240">📞 전화로 상담하기</a>
+            <button type="button" class="btn-ghost" id="pkAgainBtn">다시 선택하기</button>
+          </div>
+          <p class="tagline">GECKODONIA · Create New Pet</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 수령 예약 → 게코도니아 구글 폼 전송용 (숨김) -->
+    <form id="pkForm" hidden
+          action="https://docs.google.com/forms/d/e/1FAIpQLSdocZAXOMcL30yjavIspvbHgyxvpUe-rU5XXnYhHBwfc3QYDA/formResponse"
+          method="POST" target="gform_target">
+      <input type="hidden" name="entry.1797011500" value="케어 · 호텔링">
+      <input type="hidden" name="entry.2103664360" value="">
+      <input type="hidden" name="entry.1944180572" value="">
+      <input type="hidden" name="entry.758118507" value="">
+      <input type="hidden" name="entry.288590079" value="">
+      <input type="hidden" name="entry.1163121249" value="">
+      <input type="hidden" name="entry.191935676" value="방문 수령 일정 확정을 위한 성함·연락처·문의 내용 수집·이용에 동의합니다.">
     </form>
   </section>
 </main>
@@ -1388,6 +1517,263 @@
     if (doneFu) doneFu.href = FU;
     if (feedleSub) feedleSub.textContent = "이미 등록된 피들 매물로 바로 결제하실 수 있어요";
   }
+})();
+</script>
+
+<script>
+/* ==========================================================
+   위탁 개체 방문 수령 예약 모드 — URL이 ?pickup=<base64url> 일 때만 동작
+   기존 상담 폼/히어로/추천 모드는 그대로 두고, 이 모드에서만 숨긴다.
+   ========================================================== */
+(function () {
+  "use strict";
+
+  var raw = null;
+  try { raw = new URLSearchParams(window.location.search).get("pickup"); } catch (e) { raw = null; }
+  if (!raw) return;
+
+  function b64urlToText(s) {
+    var t = String(s).replace(/-/g, "+").replace(/_/g, "/").replace(/\s/g, "");
+    while (t.length % 4) t += "=";
+    var bin = window.atob(t);
+    try {
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder("utf-8").decode(bytes);
+    } catch (e) {
+      return decodeURIComponent(escape(bin));
+    }
+  }
+
+  var DATA = null;
+  try { DATA = JSON.parse(b64urlToText(raw)); } catch (e) { DATA = null; }
+  if (!DATA || !DATA.cid) return;
+
+  var view = document.getElementById("pickupView");
+  if (!view) return;
+  document.body.classList.add("pickup-mode");
+  view.hidden = false;
+  document.title = "🏠 위탁 개체 방문 수령 예약 | GECKODONIA";
+  var hiddenParts = document.querySelectorAll(".hero, .form-section, .success-wrap");
+  for (var hp = 0; hp < hiddenParts.length; hp++) hiddenParts[hp].setAttribute("aria-hidden", "true");
+
+  function $(s) { return document.querySelector(s); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function digits(v) { return String(v || "").replace(/[^0-9]/g, ""); }
+  function nf(n) { return Number(n || 0).toLocaleString("ko-KR"); }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function isoOf(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function parseISO(v) {
+    var m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return null;
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function weekday(d) { return ["일", "월", "화", "수", "목", "금", "토"][d.getDay()] || ""; }
+
+  var TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
+  var SD = parseISO(DATA.sd);
+  var ED = parseISO(DATA.ed);
+  var MIN = (SD && SD > TODAY) ? SD : TODAY;
+  var DR = Number(DATA.dr || 0) || 0;
+
+  var petEl = $("#pkPet");
+  var noEl = $("#pkNo");
+  var periodEl = $("#pkPeriod");
+  var dateEl = $("#pkDate");
+  var timeEl = $("#pkTime");
+  var warnEl = $("#pkWarn");
+  var errEl = $("#pkErr");
+  var nameEl = $("#pkCustName");
+  var phoneEl = $("#pkCustPhone");
+  var emailEl = $("#pkCustEmail");
+  var noteEl = $("#pkNote");
+  var agreeEl = $("#pkAgree");
+  var consentBox = $("#pkConsentBox");
+  var submitBtn = $("#pkSubmit");
+  var submitLabel = $("#pkSubmitLabel");
+  var stack = $("#pkStack");
+  var doneCard = $("#pkDone");
+  var submitting = false;
+
+  /* ---------- 머리말 · 계약 정보 ---------- */
+  var nm = String(DATA.n || "").trim();
+  $("#pkName").textContent = nm || "고객";
+  if (nm) $("#pkLead").textContent = nm + "님, 위탁하실 개체를 방문 수령하실 날짜와 시간을 골라 주세요. 확인 후 대표가 안내드립니다.";
+  var code = String(DATA.g || "").trim();
+  if (petEl) petEl.textContent = code || "-";
+  if (noEl) noEl.textContent = String(DATA.c || "").trim() || "-";
+  if (periodEl) {
+    var ps = String(DATA.sd || "").trim(), pe = String(DATA.ed || "").trim();
+    periodEl.textContent = (ps || pe) ? ((ps || "?") + " ~ " + (pe || "?")) : "-";
+  }
+  if (nameEl) nameEl.value = nm;
+  if (phoneEl) phoneEl.value = String(DATA.p || "").trim();
+  if (emailEl) emailEl.value = String(DATA.e || "").trim();
+
+  /* ---------- 날짜·시간 ---------- */
+  dateEl.min = isoOf(MIN);
+  var OPTS = ["<option value=\"\">시간 선택</option>"];
+  for (var h = 10; h <= 21; h++) {
+    for (var mi = 0; mi < 2; mi++) {
+      var mm = mi * 30;
+      if (h === 21 && mm === 30) continue;
+      var v = (h < 10 ? "0" : "") + h + ":" + (mm === 0 ? "00" : "30");
+      OPTS.push('<option value="' + v + '">' + v + "</option>");
+    }
+  }
+  timeEl.innerHTML = OPTS.join("");
+
+  function extraDaysFor(sel) {
+    if (!sel || !ED) return 0;
+    var diff = Math.round((sel - ED) / 86400000);
+    return diff > 0 ? diff : 0;
+  }
+
+  function updateWarn() {
+    var sel = parseISO(dateEl.value);
+    var n = extraDaysFor(sel);
+    if (!sel || n <= 0) {
+      warnEl.className = "pk-warn";
+      warnEl.innerHTML = "";
+      return;
+    }
+    var fee = DR > 0 ? n * DR : 0;
+    var html = "⚠️ 위탁 만료일(" + esc(DATA.ed) + ")보다 <b>" + n + "일</b> 뒤를 선택하셨어요. " +
+      "해당 일수(" + n + "일)만큼 계약이 자동 연장되며, 추가 위탁 비용이 청구됩니다.";
+    if (fee > 0) {
+      html += '<span class="fee">예상 추가 비용 ' + nf(fee) + '원</span>' +
+        '<span class="sub">일할 위탁료 ' + nf(DR) + '원 × ' + n + '일 · 확정 금액은 대표가 안내드립니다.</span>';
+    } else {
+      html += '<span class="sub">추가 비용은 일할 위탁료로 계산해 대표가 안내드립니다.</span>';
+    }
+    warnEl.className = "pk-warn show";
+    warnEl.innerHTML = html;
+  }
+
+  dateEl.addEventListener("change", function () { clearErr(); updateWarn(); });
+  timeEl.addEventListener("change", clearErr);
+
+  /* ---------- 오류 ---------- */
+  function showErr(msg) {
+    if (!errEl) return;
+    errEl.textContent = msg;
+    errEl.classList.add("show");
+    try { errEl.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
+  }
+  function clearErr() {
+    if (!errEl) return;
+    errEl.textContent = "";
+    errEl.classList.remove("show");
+  }
+
+  /* ---------- 전송 ---------- */
+  function summaryText(extraDays) {
+    var note = (noteEl.value || "").trim();
+    var L = [];
+    L.push("[위탁 수령 예약] 계약번호: " + (String(DATA.c || "").trim() || "-"));
+    L.push("계약ID: " + String(DATA.cid || ""));
+    L.push("개체: " + (code || "-"));
+    L.push("수령희망: " + dateEl.value + " " + timeEl.value);
+    if (extraDays > 0) {
+      L.push("연장: +" + extraDays + "일 (예상 추가비용: " + (DR > 0 ? nf(extraDays * DR) + "원" : "일할 정산") + ")");
+    }
+    if (note) L.push("고객메모: " + note.replace(/\s+/g, " "));
+    return L.join("\n");
+  }
+
+  function validate() {
+    if (!dateEl.value) return "방문하실 날짜를 골라 주세요.";
+    if (!timeEl.value) return "방문하실 시간을 골라 주세요.";
+    var sel = parseISO(dateEl.value);
+    if (!sel) return "방문 날짜를 확인해 주세요.";
+    if (sel < MIN) return "오늘 이후 날짜로 골라 주세요.";
+    if (!nameEl.value.trim()) return "성함을 입력해 주세요.";
+    if (digits(phoneEl.value).length < 9) return "연락 가능한 전화번호를 확인해 주세요.";
+    var em = emailEl.value.trim();
+    if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return "이메일 주소 형식을 확인해 주세요.";
+    if (!agreeEl.checked) return "개인정보 수집·이용에 동의해 주세요.";
+    return "";
+  }
+
+  function send() {
+    if (submitting) return;
+    var bad = validate();
+    if (bad) {
+      if (!agreeEl.checked) consentBox.classList.add("is-invalid");
+      return showErr(bad);
+    }
+    consentBox.classList.remove("is-invalid");
+    submitting = true;
+    submitBtn.disabled = true;
+    submitLabel.textContent = "보내는 중…";
+
+    var extraDays = extraDaysFor(parseISO(dateEl.value));
+    var text = summaryText(extraDays);
+    var f = document.getElementById("pkForm");
+    f.querySelector('[name="entry.2103664360"]').value = nameEl.value.trim();
+    f.querySelector('[name="entry.1944180572"]').value = phoneEl.value.trim();
+    f.querySelector('[name="entry.758118507"]').value = emailEl.value.trim();
+    f.querySelector('[name="entry.288590079"]').value = code;
+    f.querySelector('[name="entry.1163121249"]').value = text;
+
+    var iframe = document.getElementById("gform_target");
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      submitting = false;
+      submitBtn.disabled = false;
+      submitLabel.textContent = "수령 예약 보내기";
+      if (iframe) iframe.onload = null;
+      showDone(text, extraDays);
+    }
+    if (iframe) iframe.onload = function () { if (submitting) finish(); };
+    f.submit();
+    window.setTimeout(function () { if (submitting) finish(); }, 3500);
+  }
+
+  function showDone(text, extraDays) {
+    stack.hidden = true;
+    doneCard.hidden = false;
+    var t = "수령 예약이 전달되었습니다";
+    var d = "남겨 주신 일정을 대표가 확인하고 확정 안내를 드리겠습니다.";
+    if (extraDays > 0) {
+      d = "위탁 만료일보다 " + extraDays + "일 뒤 일정이라 계약이 자동 연장됩니다. 추가 위탁 비용을 포함해 대표가 확인 후 안내드릴게요.";
+    }
+    $("#pkDoneTitle").textContent = t;
+    $("#pkDoneText").textContent = d;
+    $("#pkDoneSum").textContent = text;
+    try { doneCard.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
+    var h = doneCard.querySelector("h2");
+    if (h) { h.setAttribute("tabindex", "-1"); try { h.focus({ preventScroll: true }); } catch (e2) {} }
+  }
+
+  /* ---------- 이벤트 ---------- */
+  agreeEl.addEventListener("change", function () {
+    if (agreeEl.checked) consentBox.classList.remove("is-invalid");
+    clearErr();
+  });
+  submitBtn.addEventListener("click", send);
+  phoneEl.addEventListener("blur", function () {
+    var d = digits(phoneEl.value);
+    if (d.length === 11 && d.slice(0, 3) === "010") phoneEl.value = d.slice(0, 3) + "-" + d.slice(3, 7) + "-" + d.slice(7);
+    else if (d.length === 10 && d.slice(0, 2) === "02") phoneEl.value = d.slice(0, 2) + "-" + d.slice(2, 6) + "-" + d.slice(6);
+    else if (d.length === 10) phoneEl.value = d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6);
+  });
+  var againBtn = $("#pkAgainBtn");
+  if (againBtn) againBtn.addEventListener("click", function () {
+    doneCard.hidden = true;
+    stack.hidden = false;
+    submitting = false;
+    try { stack.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+  });
+
+  updateWarn();
 })();
 </script>
 </body>
