@@ -821,7 +821,7 @@
 
           <div class="pick-card">
             <h2>📦 수령 방식</h2>
-            <p class="cap">센터로 직접 오셔서 받으시거나, 집으로 전달(픽업)을 요청하실 수 있어요.</p>
+            <p class="cap">센터로 직접 오셔서 받으시거나, 픽드롭서비스로 집에서 받으실 수 있어요.</p>
             <div class="acts" id="pkMethods" role="group" aria-label="수령 방식 선택">
               <button class="actbtn" type="button" data-pk-method="visit" aria-pressed="true">
                 <span class="em" aria-hidden="true">🏪</span>
@@ -829,13 +829,14 @@
               </button>
               <button class="actbtn" type="button" data-pk-method="delivery" aria-pressed="false">
                 <span class="em" aria-hidden="true">🚗</span>
-                <span class="tx">집으로 직접 전달(픽업) 신청<span class="sub">픽업 비용은 별도 발생합니다 · 담당 선생님이 비용·일정을 안내드려요</span></span>
+                <span class="tx">픽드롭서비스 신청 (별도비용발생)<span class="sub">선생님이 일정조율차 전화연락드리겠습니다</span></span>
               </button>
             </div>
+            <div class="pk-hours" id="pkDropGuide" hidden style="margin-top:12px;font-size:12px">픽드롭서비스(별도비용발생) 이용을 원하시면 아래의 버튼으로 신청해주세요. 선생님이 일정조율차 전화연락드리겠습니다.</div>
             <div class="field" id="pkAddrWrap" hidden style="margin-top:13px">
               <label class="field-label" for="pkAddr">전달받을 주소 <span class="req" aria-hidden="true">*</span></label>
               <input type="text" id="pkAddr" autocomplete="street-address" maxlength="200" placeholder="도로명 주소 + 상세 주소 (예: 경기도 용인시 ... 101동 1001호)">
-              <div class="hint2" style="margin-top:6px">픽업 비용은 별도로 발생하며, 담당 선생님이 확인 후 안내드립니다.</div>
+              <div class="hint2" style="margin-top:6px">픽드롭서비스(별도비용발생) · 담당 선생님이 일정 조율차 전화 연락드립니다.</div>
             </div>
             <p class="pick-err" id="pkMethodErr" role="alert"></p>
           </div>
@@ -1628,6 +1629,7 @@
   var methodErr = $("#pkMethodErr");
   var whenTitle = $("#pkWhenTitle");
   var whenCap = $("#pkWhenCap");
+  var dropGuide = $("#pkDropGuide");
 
   /* ---------- 머리말 · 계약 정보 ---------- */
   var nm = String(DATA.n || "").trim();
@@ -1705,10 +1707,11 @@
       b.setAttribute("aria-pressed", b.getAttribute("data-pk-method") === MODE ? "true" : "false");
     });
     if (addrWrap) addrWrap.hidden = MODE !== "delivery";
+    if (dropGuide) dropGuide.hidden = MODE !== "delivery";
     if (whenTitle) whenTitle.textContent = MODE === "delivery" ? "📅 전달 희망 일시" : "📅 방문 수령 일시";
     if (whenCap) {
       whenCap.textContent = MODE === "delivery"
-        ? "전달받으실 날짜와 시간을 골라 주세요. 픽업 비용은 별도이며 담당 선생님이 안내드려요."
+        ? "전달받으실 날짜와 시간을 골라 주세요. 픽드롭서비스는 별도 비용이 발생하며, 선생님이 일정 조율차 전화 연락드립니다."
         : "방문하실 날짜와 시간을 골라 주세요. 위탁 만료일 이후를 고르시면 자동 연장과 추가 비용을 바로 안내해 드려요.";
     }
     clearMethodErr();
@@ -1740,10 +1743,10 @@
     L.push("[위탁 수령 예약] 계약번호: " + (String(DATA.c || "").trim() || "-"));
     L.push("계약ID: " + String(DATA.cid || ""));
     L.push("개체: " + (code || "-"));
-    L.push("수령방식: " + (MODE === "delivery" ? "직접전달(픽업요청)" : "방문수령"));
+    L.push("수령방식: " + (MODE === "delivery" ? "픽드롭서비스(별도비용발생)" : "방문수령"));
     if (MODE === "delivery") {
       L.push("전달주소: " + (addrEl.value || "").trim().replace(/\s+/g, " "));
-      L.push("픽업비용: 별도(상담 안내)");
+      L.push("픽드롭: 신청 · 별도비용 발생 · 일정 조율 전화 안내");
     }
     L.push("수령희망: " + dateEl.value + " " + timeEl.value);
     if (extraDays > 0) {
@@ -1812,7 +1815,7 @@
     var t = "수령 예약이 전달되었습니다";
     var d = "남겨 주신 일정을 대표가 확인하고 확정 안내를 드리겠습니다.";
     if (MODE === "delivery") {
-      d = "픽업 요청으로 접수되었습니다. 픽업 비용과 전달 일정은 담당 선생님이 확인 후 안내드릴게요. 결제는 담당 선생님과 상담해 주세요.";
+      d = "픽드롭서비스 신청으로 접수되었습니다. 별도 비용이 발생하며, 선생님이 일정 조율차 전화 연락드리겠습니다. 결제도 담당 선생님과 상담해 주세요.";
     }
     if (extraDays > 0) {
       d = "위탁 만료일보다 " + extraDays + "일 뒤 일정이라 계약이 자동 연장됩니다. 추가 위탁 비용을 포함해 대표가 확인 후 안내드릴게요.";
