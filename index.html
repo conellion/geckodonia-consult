@@ -646,7 +646,7 @@
     <div class="pick-hero">
       <div class="wrap">
         <p class="pick-eyebrow">Geckodonia · Pick</p>
-        <h1><em id="pickName">고객</em>님을 위한<br>맞춤 추천 개체</h1>
+        <h1><em id="pickName">고객</em>님을 위한 <br>맞춤 추천 개체</h1>
         <p class="lead" id="pickLead">대표가 직접 고른 분양 가능 개체입니다. 마음에 드는 개체를 골라 주세요.</p>
       </div>
     </div>
@@ -1047,6 +1047,9 @@
   if (!view) return;
   view.hidden = false;
   document.title = "🦎 맞춤 추천 개체 | GECKODONIA";
+  /* 숨긴 일반 상담 영역은 화면·스크린리더 어느쪽에도 남기지 않는다. */
+  var hiddenParts = document.querySelectorAll(".hero, .form-section, .success-wrap");
+  for (var hp = 0; hp < hiddenParts.length; hp++) hiddenParts[hp].setAttribute("aria-hidden", "true");
 
   function $(s) { return document.querySelector(s); }
   function esc(s) {
