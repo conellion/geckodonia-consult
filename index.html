@@ -1166,6 +1166,7 @@
 
   /* ---------- 액션 ---------- */
   var NOTE_META = {
+    approve: { label: "궁금한 점이나 요청 사항 (선택)", ph: "예) 주말 오후에 방문하고 싶어요 / 사육 세팅도 같이 보고 싶어요" },
     again: { label: "다시 추천받고 싶은 조건을 적어 주세요", ph: "예) 성체 수컷 / 50만 원 이하 / 달마시안 계열로 보고 싶어요" },
     hold:  { label: "남기실 메모 (선택)", ph: "예) 다음 주에 다시 볼게요 · 궁금한 점은 여기에 함께 적어 주세요" }
   };
@@ -1180,13 +1181,13 @@
     });
     payBox.hidden = kind !== "approve";
     if (fuBox) fuBox.hidden = true;
-    if (kind === "approve") {
-      noteWrap.hidden = true;
-      noteEl.value = "";
-    } else if (NOTE_META[kind]) {
+    if (NOTE_META[kind]) {
       noteWrap.hidden = false;
-      noteLabel.innerHTML = NOTE_META[kind].label + (kind === "hold" ? "" : ' <span class="req" aria-hidden="true">*</span>');
+      noteLabel.innerHTML = NOTE_META[kind].label + (kind === "again" ? ' <span class="req" aria-hidden="true">*</span>' : "");
       noteEl.placeholder = NOTE_META[kind].ph;
+      noteEl.value = "";
+    } else {
+      noteWrap.hidden = true;
     }
     clearErr();
     var btn = payBox.querySelector("[data-pay]");
