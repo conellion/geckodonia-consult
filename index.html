@@ -198,6 +198,31 @@
   .chip input:checked + label::before{background:var(--lime);transform:scale(1.3)}
   .chip input:focus-visible + label{outline:2px solid var(--lime-deep);outline-offset:2px}
 
+  /* ---------- 개체 추천 조건 패널 ---------- */
+  .pref-panel{
+    padding:18px 17px 20px;border:1px solid var(--line);border-left:3px solid var(--lime);
+    border-radius:4px;background:var(--paper-soft);
+  }
+  .pref-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:7px}
+  .pref-badge{
+    font-family:var(--font-display);font-size:9px;font-weight:800;letter-spacing:0.18em;
+    color:var(--black);background:var(--lime);border-radius:999px;padding:4px 9px;line-height:1;
+  }
+  .pref-title{font-size:13.5px;font-weight:700;color:var(--black);margin:0;letter-spacing:-0.01em}
+  .pref-lead{font-size:11.5px;color:var(--gray-600);font-weight:300;line-height:1.65;margin:0;word-break:keep-all}
+  .pref-row{margin-top:15px}
+  .pref-label{
+    display:block;font-family:var(--font-display);font-size:10px;font-weight:700;
+    letter-spacing:0.16em;color:var(--gray-600);text-transform:uppercase;margin-bottom:8px;
+  }
+  .pref-row .chips{gap:7px}
+  .pref-row .chip label{padding:9px 13px;font-size:12.5px;background:var(--paper)}
+  .pref-summary{
+    margin:16px 0 0;padding-top:13px;border-top:1px dashed #CFCFCA;
+    font-size:11.5px;line-height:1.6;color:var(--gray-900);font-weight:500;word-break:keep-all;
+  }
+  .pref-summary b{color:var(--lime-deep);font-weight:700}
+
   .consent{border:1px solid #D8D8D4;border-radius:4px;padding:16px 17px;background:var(--paper-soft);transition:border-color .16s ease,background .16s ease}
   .consent-row{display:flex;align-items:flex-start;gap:11px}
   .consent input[type="checkbox"]{
@@ -411,14 +436,75 @@
             <p class="hint">종 · 모프 · 마릿수를 적어 주시면 상담에 도움이 됩니다.</p>
           </div>
 
-          <!-- 6. 상담 및 문의 내용 / paragraph / entry.1163121249 -->
+          <!-- 6. 개체 추천을 위한 조건(선택) — 폼 필드로 직접 전송하지 않고 '상담 및 문의 내용'에 합쳐 전송 -->
+          <div class="field">
+            <div class="pref-panel">
+              <div class="pref-head">
+                <span class="pref-badge">PICK</span>
+                <p class="pref-title">개체 추천을 위한 조건 <span class="opt">선택</span></p>
+              </div>
+              <p class="pref-lead">톡톡 골라 주시면 대표가 조건에 맞는 개체를 직접 골라 추천드립니다. 항목별로 하나씩 선택되고, 다시 누르면 해제됩니다.</p>
+
+              <div class="pref-row" role="group" aria-labelledby="pref-exp-label">
+                <span class="pref-label" id="pref-exp-label">사육 경험</span>
+                <div class="chips">
+                  <span class="chip"><input type="checkbox" id="pref-exp1" data-pref="경험" data-value="처음이에요 (입문)"><label for="pref-exp1">처음이에요 (입문)</label></span>
+                  <span class="chip"><input type="checkbox" id="pref-exp2" data-pref="경험" data-value="키워봤어요"><label for="pref-exp2">키워봤어요</label></span>
+                  <span class="chip"><input type="checkbox" id="pref-exp3" data-pref="경험" data-value="브리딩·컬렉션"><label for="pref-exp3">브리딩·컬렉션</label></span>
+                </div>
+              </div>
+
+              <div class="pref-row" role="group" aria-labelledby="pref-morph-label">
+                <span class="pref-label" id="pref-morph-label">원하는 모프</span>
+                <div class="chips">
+                  <span class="chip"><input type="checkbox" id="pref-morph1" data-pref="모프" data-value="슈퍼달마시안·달마시안"><label for="pref-morph1">슈퍼달마시안·달마시안</label></span>
+                  <span class="chip"><input type="checkbox" id="pref-morph2" data-pref="모프" data-value="아잔틱·릴리화이트"><label for="pref-morph2">아잔틱·릴리화이트</label></span>
+                  <span class="chip"><input type="checkbox" id="pref-morph3" data-pref="모프" data-value="트라이·기타"><label for="pref-morph3">트라이·기타</label></span>
+                  <span class="chip"><input type="checkbox" id="pref-morph4" data-pref="모프" data-value="대표님 추천"><label for="pref-morph4">대표님 추천</label></span>
+                </div>
+              </div>
+
+              <div class="pref-row" role="group" aria-labelledby="pref-budget-label">
+                <span class="pref-label" id="pref-budget-label">예산대</span>
+                <div class="chips">
+                  <span class="chip"><input type="checkbox" id="pref-budget1" data-pref="예산" data-value="10만 원 이하"><label for="pref-budget1">10만 원 이하</label></span>
+                  <span class="chip"><input type="checkbox" id="pref-budget2" data-pref="예산" data-value="10~30만 원"><label for="pref-budget2">10~30만 원</label></span>
+                  <span class="chip"><input type="checkbox" id="pref-budget3" data-pref="예산" data-value="30~70만 원"><label for="pref-budget3">30~70만 원</label></span>
+                  <span class="chip"><input type="checkbox" id="pref-budget4" data-pref="예산" data-value="70만 원 이상"><label for="pref-budget4">70만 원 이상</label></span>
+                  <span class="chip"><input type="checkbox" id="pref-budget5" data-pref="예산" data-value="상담 후 결정"><label for="pref-budget5">상담 후 결정</label></span>
+                </div>
+              </div>
+
+              <div class="pref-row" role="group" aria-labelledby="pref-sex-label">
+                <span class="pref-label" id="pref-sex-label">선호 성별</span>
+                <div class="chips">
+                  <span class="chip"><input type="checkbox" id="pref-sex1" data-pref="성별" data-value="암컷"><label for="pref-sex1">암컷</label></span>
+                  <span class="chip"><input type="checkbox" id="pref-sex2" data-pref="성별" data-value="수컷"><label for="pref-sex2">수컷</label></span>
+                  <span class="chip"><input type="checkbox" id="pref-sex3" data-pref="성별" data-value="무관"><label for="pref-sex3">무관</label></span>
+                </div>
+              </div>
+
+              <div class="pref-row" role="group" aria-labelledby="pref-size-label">
+                <span class="pref-label" id="pref-size-label">선호 크기</span>
+                <div class="chips">
+                  <span class="chip"><input type="checkbox" id="pref-size1" data-pref="크기" data-value="성체"><label for="pref-size1">성체</label></span>
+                  <span class="chip"><input type="checkbox" id="pref-size2" data-pref="크기" data-value="아성체·베이비"><label for="pref-size2">아성체·베이비</label></span>
+                  <span class="chip"><input type="checkbox" id="pref-size3" data-pref="크기" data-value="무관"><label for="pref-size3">무관</label></span>
+                </div>
+              </div>
+
+              <p class="pref-summary" id="prefSummary" hidden></p>
+            </div>
+          </div>
+
+          <!-- 7. 상담 및 문의 내용 / paragraph / entry.1163121249 -->
           <div class="field">
             <label class="field-label" for="message">상담 및 문의 내용 <span class="req" aria-hidden="true">*</span></label>
             <textarea id="message" name="entry.1163121249" rows="5" placeholder="궁금하신 점이나 원하시는 일정을 편하게 적어 주세요." maxlength="2000"></textarea>
             <p class="field-error" id="err-message" role="alert">상담 및 문의 내용을 입력해 주세요.</p>
           </div>
 
-          <!-- 7. 개인정보 수집·이용 동의 / checkbox / entry.191935676 -->
+          <!-- 8. 개인정보 수집·이용 동의 / checkbox / entry.191935676 -->
           <div class="field">
             <div class="consent" id="consentBox">
               <div class="consent-row">
@@ -509,6 +595,9 @@
   var msgEl    = document.getElementById("message");
   var agreeEl  = document.getElementById("agree");
   var consentBox = document.getElementById("consentBox");
+  var prefInputs  = Array.prototype.slice.call(form.querySelectorAll("[data-pref]"));
+  var prefSummary = document.getElementById("prefSummary");
+  var PREF_ORDER  = ["경험", "모프", "예산", "성별", "크기"];
   var submitting = false;
 
   var err = {
@@ -532,6 +621,38 @@
     return /^[0-9+\-\s().]{8,20}$/.test(v) && digits.length >= 9 && digits.length <= 12;
   }
   function emailOK(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); }
+
+  /* 개체 추천 조건 칩: 항목별 1개 선택 + 재탭으로 해제 */
+  function prefMap() {
+    var map = {};
+    prefInputs.forEach(function (i) {
+      if (i.checked) map[i.getAttribute("data-pref")] = i.getAttribute("data-value");
+    });
+    return map;
+  }
+  function prefText() {
+    var map = prefMap(), parts = [];
+    PREF_ORDER.forEach(function (k) { if (map[k]) parts.push(k + ": " + map[k]); });
+    return parts.length ? "[추천 희망 조건] " + parts.join(" / ") : "";
+  }
+  function syncPrefSummary() {
+    if (!prefSummary) return;
+    var t = prefText();
+    if (!t) { prefSummary.hidden = true; prefSummary.textContent = ""; return; }
+    prefSummary.hidden = false;
+    prefSummary.innerHTML = "<b>선택한 조건</b> — " + t.replace("[추천 희망 조건] ", "");
+  }
+  prefInputs.forEach(function (i) {
+    i.addEventListener("change", function () {
+      if (i.checked) {
+        var key = i.getAttribute("data-pref");
+        prefInputs.forEach(function (o) {
+          if (o !== i && o.getAttribute("data-pref") === key) o.checked = false;
+        });
+      }
+      syncPrefSummary();
+    });
+  });
 
   function validate() {
     var firstBad = null;
@@ -607,6 +728,13 @@
     submitBtn.disabled = true;
     submitLabel.textContent = "보내는 중…";
 
+    // 선택된 추천 조건을 '상담 및 문의 내용' 맨 아래에 한 블록으로 합칩니다. (선택 없으면 그대로 전송)
+    var pref = prefText();
+    if (pref) {
+      var base = msgEl.value.replace(/\n{2}\[추천 희망 조건\][\s\S]*$/, "").replace(/\s+$/, "");
+      msgEl.value = (base ? base + "\n\n" : "") + pref;
+    }
+
     form.submit();
 
     var done = false;
@@ -641,6 +769,7 @@
     ["svc","name","phone","email","message","agree"].forEach(function (k) { setError(k, false); });
     [nameEl, phoneEl, emailEl, msgEl].forEach(function (el) { el.removeAttribute("aria-invalid"); });
     consentBox.classList.remove("is-invalid");
+    syncPrefSummary();
     successView.hidden = true;
     formCard.hidden = false;
     submitting = false;
