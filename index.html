@@ -364,6 +364,12 @@
   .paybtn[aria-pressed="true"]{border-color:var(--black);box-shadow:0 0 0 2px var(--lime)}
   .paybtn .em{font-size:16px;line-height:1;flex:none}
   .paybtn .sub{display:block;font-size:11.5px;font-weight:400;color:var(--gray-600);margin-top:2px}
+  .paydone{margin-top:10px;padding:12px 13px;border:1.5px solid var(--lime);border-radius:8px;background:#fff}
+  .paydone .t{font-size:12.5px;font-weight:800;color:var(--gray-900);line-height:1.55;word-break:keep-all}
+  .payopen{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;width:100%;
+    background:var(--black);color:var(--lime);border:1.5px solid var(--black);border-radius:999px;padding:12px 14px;
+    font-size:14px;font-weight:800;text-decoration:none;letter-spacing:-.01em;-webkit-tap-highlight-color:transparent}
+  .payopen:hover,.payopen:focus-visible{background:var(--gray-900);outline:none}
   .pick-note{margin-top:12px}
   .pick-note label{display:block;font-size:12.5px;font-weight:700;margin-bottom:7px;letter-spacing:-.01em}
   .pick-note textarea{min-height:92px;font-size:14px}
@@ -663,11 +669,11 @@
 
           <div class="pick-card">
             <h2>어떻게 할까요?</h2>
-            <p class="cap">아래에서 하나를 골라 주세요. 선택에 따라 다음 단계가 달라집니다.</p>
+            <p class="cap" id="pickActCap">아래에서 하나를 골라 주세요. 궁금한 점은 고르신 뒤 메모에 함께 적어 주시면 대표가 답변과 함께 안내드려요.</p>
             <div class="acts" id="pickActs" role="group" aria-label="추천 응답 선택">
               <button class="actbtn approve" type="button" data-act="approve" aria-pressed="false">
                 <span class="em" aria-hidden="true">✅</span>
-                <span class="tx">이 개체로 진행할게요<span class="sub">승인하면 결제 방법을 고를 수 있어요</span></span>
+                <span class="tx">이 개체 구매하기<span class="sub">아래에서 결제 방법을 고를 수 있어요</span></span>
               </button>
               <button class="actbtn" type="button" data-act="again" aria-pressed="false">
                 <span class="em" aria-hidden="true">🔄</span>
@@ -677,23 +683,23 @@
                 <span class="em" aria-hidden="true">⏸️</span>
                 <span class="tx">보류하기<span class="sub">지금은 결정하지 않고 나중에 다시 볼게요</span></span>
               </button>
-              <button class="actbtn" type="button" data-act="ask" aria-pressed="false">
-                <span class="em" aria-hidden="true">💬</span>
-                <span class="tx">질문 · 피드백 남기기<span class="sub">궁금한 점이나 바꿨으면 하는 점을 남겨 주세요</span></span>
-              </button>
             </div>
 
             <div class="payzone" id="pickPay" hidden>
               <p class="lab">결제 방법을 골라 주세요 <span style="color:var(--error)">*</span></p>
-              <p class="hint2">방문 결제는 매장에서, 피들 결제는 피들(feedle.me) 매물 링크로 진행됩니다.</p>
+              <p class="hint2">방문 결제는 매장에서, 피들 결제는 피들(feedle.me) 결제 페이지에서 진행됩니다.</p>
               <button class="paybtn" type="button" data-pay="visit" aria-pressed="false">
                 <span class="em" aria-hidden="true">🏪</span>
-                <span class="tx">방문 결제<span class="sub">게코도니아 매장에서 직접 보고 결제</span></span>
+                <span class="tx">직접 방문하여 결제<span class="sub">상담 전화를 드려 방문 일정을 잡아드려요</span></span>
               </button>
               <button class="paybtn" type="button" data-pay="feedle" aria-pressed="false">
                 <span class="em" aria-hidden="true">🦎</span>
-                <span class="tx">피들(Feedle) 결제<span class="sub">피들 매물 주소를 받아 온라인으로 결제</span></span>
+                <span class="tx">피들로 결제<span class="sub" id="pickFeedleSub">매물 등록 후 메일로 피들 결제 링크를 발송해 드려요</span></span>
               </button>
+              <div class="paydone" id="pickFu" hidden>
+                <p class="t" id="pickFuText">✅ 이미 피들에 등록되어 있어 바로 결제하실 수 있어요.</p>
+                <a class="payopen" id="pickFuLink" href="#" target="_blank" rel="noopener">🔗 피들 결제 페이지 바로 열기</a>
+              </div>
             </div>
 
             <div class="pick-note" id="pickNoteWrap" hidden>
@@ -742,6 +748,7 @@
           <p id="pickDoneText">남겨 주신 내용을 대표가 확인하고 바로 연락드리겠습니다.</p>
           <div class="sum" id="pickDoneSum"></div>
           <div class="acts2">
+            <a class="btn-ghost btn-ghost--solid" id="pickDoneFu" href="#" target="_blank" rel="noopener" hidden>🔗 피들 결제 페이지</a>
             <a class="btn-ghost btn-ghost--solid" href="tel:01081036240">📞 전화로 상담하기</a>
             <button type="button" class="btn-ghost" id="pickAgainBtn">다시 선택하기</button>
           </div>
@@ -1073,15 +1080,27 @@
   function digits(v) { return String(v || "").replace(/[^0-9]/g, ""); }
 
   var SELECTED = {};
-  var ACTION = "";   /* approve | again | hold | ask */
+  var ACTION = "";   /* approve | again | hold */
   var PAY = "";      /* visit | feedle */
   var submitting = false;
+
+  /* 이미 피들이 등록된 개체면 CRM이 페이로드에 fu(피들 매물 주소)를 넣어 준다.
+     그러면 고객이 기다릴 필요 없이 바로 결제 페이지로 갈 수 있다. */
+  var FU = "";
+  (function () {
+    var raw = String(DATA.fu || "").trim();
+    if (/^https:\/\/[^\s"'<>]+$/i.test(raw)) FU = raw;
+  })();
 
   var geckoBox = $("#pickGeckos");
   var countEl = $("#pickCount");
   var memoBox = $("#pickMemo");
   var actsBox = $("#pickActs");
   var payBox = $("#pickPay");
+  var fuBox = $("#pickFu");
+  var fuLink = $("#pickFuLink");
+  var feedleSub = $("#pickFeedleSub");
+  var doneFu = $("#pickDoneFu");
   var noteWrap = $("#pickNoteWrap");
   var noteLabel = $("#pickNoteLabel");
   var noteEl = $("#pickNote");
@@ -1148,8 +1167,7 @@
   /* ---------- 액션 ---------- */
   var NOTE_META = {
     again: { label: "다시 추천받고 싶은 조건을 적어 주세요", ph: "예) 성체 수컷 / 50만 원 이하 / 달마시안 계열로 보고 싶어요" },
-    hold:  { label: "보류하시는 이유나 다시 연락받으실 시기 (선택)", ph: "예) 다음 주에 다시 볼게요" },
-    ask:   { label: "궁금하신 점을 적어 주세요", ph: "예) 사육 온도는 어떻게 맞추나요? / 수컷으로 확인된 개체인가요?" }
+    hold:  { label: "남기실 메모 (선택)", ph: "예) 다음 주에 다시 볼게요 · 궁금한 점은 여기에 함께 적어 주세요" }
   };
   function setAction(kind) {
     ACTION = kind;
@@ -1161,6 +1179,7 @@
       b.setAttribute("aria-pressed", "false");
     });
     payBox.hidden = kind !== "approve";
+    if (fuBox) fuBox.hidden = true;
     if (kind === "approve") {
       noteWrap.hidden = true;
       noteEl.value = "";
@@ -1180,6 +1199,11 @@
     Array.prototype.forEach.call(payBox.querySelectorAll("[data-pay]"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-pay") === k ? "true" : "false");
     });
+    /* 피들 결제 + 이미 등록된 매물이 있으면 바로 결제 링크를 보여 준다 */
+    if (fuBox) fuBox.hidden = !(k === "feedle" && FU);
+    if (k === "feedle" && FU && fuBox) {
+      try { fuBox.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
+    }
     clearErr();
   }
 
@@ -1201,7 +1225,7 @@
     if (ACTION === "approve") return PAY === "feedle" ? "승인(피들결제)" : "승인(방문결제)";
     if (ACTION === "again") return "재추천요청";
     if (ACTION === "hold") return "보류";
-    return "질문·피드백";
+    return "";
   }
   function describe(id) {
     for (var i = 0; i < GECKOS.length; i++) {
@@ -1218,7 +1242,10 @@
     L.push("[추천 응답] 결과: " + resultToken());
     var sel = selectedList();
     if (sel.length) L.push("개체: " + sel.map(describe).join(" / "));
-    if (ACTION === "approve") L.push("결제방식: " + (PAY === "feedle" ? "피들(Feedle) 결제" : "방문 결제"));
+    if (ACTION === "approve") {
+      L.push("결제방식: " + (PAY === "feedle" ? "피들(Feedle) 결제" : "방문 결제"));
+      if (PAY === "feedle" && FU) L.push("피들매물(기등록): " + FU);
+    }
     var note = (noteEl.value || "").trim();
     if (note) L.push((ACTION === "again" ? "희망사항" : "고객메모") + ": " + note.replace(/\s+/g, " "));
     if (DATA.r) L.push("추천번호: " + DATA.r);
@@ -1236,9 +1263,9 @@
     if (digits(phoneEl.value).length < 9) return "연락 가능한 전화번호를 확인해 주세요.";
     var em = emailEl.value.trim();
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return "이메일 주소 형식을 확인해 주세요.";
+    if (ACTION === "approve" && PAY === "feedle" && !FU && !em) return "피들 결제 링크를 받으실 이메일을 적어 주세요.";
     var note = (noteEl.value || "").trim();
     if (ACTION === "again" && note.length < 2) return "다시 추천받고 싶은 조건을 적어 주세요.";
-    if (ACTION === "ask" && note.length < 2) return "궁금하신 점을 적어 주세요.";
     if (!agreeEl.checked) return "개인정보 수집·이용에 동의해 주세요.";
     return "";
   }
@@ -1285,21 +1312,25 @@
     stack.hidden = true;
     doneCard.hidden = false;
     var t = "", d = "";
+    if (doneFu) doneFu.hidden = true;
     if (ACTION === "approve" && PAY === "feedle") {
-      t = "승인되었습니다 · 피들 결제";
-      d = "대표가 확인한 뒤 피들(feedle.me) 매물 주소를 보내드립니다. 주소를 받으시면 피들에서 결제를 마무리해 주세요.";
+      if (FU) {
+        t = "승인되었습니다 · 피들 결제";
+        d = "이미 피들에 매물이 등록되어 있어요. 아래 「🔗 피들 결제 페이지」로 바로 결제를 마무리해 주세요. 대표 쪽에도 신청이 전달되었습니다.";
+        if (doneFu) { doneFu.href = FU; doneFu.hidden = false; }
+      } else {
+        t = "승인되었습니다 · 피들 결제";
+        d = "확인 후 피들에 매물을 등록해 메일로 결제 링크를 보내드릴게요.";
+      }
     } else if (ACTION === "approve") {
-      t = "승인되었습니다 · 방문 결제";
-      d = "대표가 확인한 뒤 방문 일정을 안내드립니다. 오시는 날 매장에서 보고 결제하시면 됩니다.";
+      t = "승인되었습니다 · 직접 방문 결제";
+      d = "확인하는 대로 상담 전화를 드려 방문 날짜·시간을 잡아 드릴게요. 오시는 날 매장에서 보고 결제하시면 됩니다.";
     } else if (ACTION === "again") {
       t = "다른 개체를 다시 골라 드릴게요";
       d = "남겨 주신 조건으로 대표가 다시 추천해 드립니다. 조금만 기다려 주세요.";
-    } else if (ACTION === "hold") {
+    } else {
       t = "보류로 접수되었습니다";
       d = "지금은 결정하지 않고 그대로 두었습니다. 마음이 바뀌시면 언제든 연락 주세요.";
-    } else {
-      t = "질문이 전달되었습니다";
-      d = "대표가 확인하고 답변드리겠습니다.";
     }
     $("#pickDoneTitle").textContent = t;
     $("#pickDoneText").textContent = d;
@@ -1341,12 +1372,21 @@
     doneCard.hidden = true;
     stack.hidden = false;
     submitting = false;
+    if (fuBox) fuBox.hidden = true;
+    if (doneFu) doneFu.hidden = true;
     try { stack.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
   });
 
   /* 한 마리만 추천이면 미리 선택해 둔다 */
   if (GECKOS.length === 1) SELECTED[gidOf(GECKOS[0], 0)] = true;
   renderGeckos();
+
+  /* 이미 피들에 등록된 매물(fu)이 있으면 결제 안내를 바로 열 수 있게 준비 */
+  if (FU) {
+    if (fuLink) fuLink.href = FU;
+    if (doneFu) doneFu.href = FU;
+    if (feedleSub) feedleSub.textContent = "이미 등록된 피들 매물로 바로 결제하실 수 있어요";
+  }
 })();
 </script>
 </body>
