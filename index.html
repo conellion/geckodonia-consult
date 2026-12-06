@@ -24,7 +24,7 @@
 <script>
 (function () {
   /* ?pick= · ?pickup= 같은 쿼리스트링을 그대로 넘긴다. */
-  var q = window.location.search || "";
+  var q = (window.location.search || "") + (window.location.hash || "");
   var target = "https://geckodonia-official.github.io/consult/" + q;
   var a = document.getElementById("go");
   if (a) a.href = target;

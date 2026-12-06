@@ -23,7 +23,7 @@
   </div>
 <script>
 (function () {
-  var q = window.location.search || "";
+  var q = (window.location.search || "") + (window.location.hash || "");
   var target = "https://geckodonia-official.github.io/crew/" + q;
   var a = document.getElementById("go");
   if (a) a.href = target;
