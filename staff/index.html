@@ -306,7 +306,15 @@
       <button class="btn btn-primary" id="lgBtn" type="submit">접속하기</button>
       <div class="login-err" id="lgErr" role="alert"></div>
     </form>
-    <p class="login-note">직원권한 명단에 <b>승인</b>된 직원만 들어올 수 있습니다.<br>PIN이 기억나지 않으면 센터장님께 문의해 주세요.</p>
+
+    <div id="apiBox" hidden style="margin-top:14px;padding-top:14px;border-top:1px solid #262626">
+      <label for="apiUrl" style="display:block;font-size:11.5px;font-weight:700;color:#D9D9D9;margin-bottom:6px">웹앱 주소 (관리자 1회 설정)</label>
+      <input class="inp" id="apiUrl" placeholder="https://script.google.com/macros/s/…/exec" style="font-size:12.5px">
+      <button class="btn btn-ghost" id="apiSave" type="button" style="margin-top:8px;padding:10px;font-size:13px">주소 저장</button>
+    </div>
+
+    <p class="login-note">직원권한 명단에 <b>승인</b>된 직원만 들어올 수 있습니다.<br>PIN이 기억나지 않으면 센터장님께 문의해 주세요.
+      <br><a href="#" id="apiToggle" style="color:#8A8A8A;text-decoration:underline;font-size:11px">웹앱 주소 설정</a></p>
   </div>
 </div>
 
@@ -782,10 +790,11 @@ const ICONS = {
 };
 
 const LS_TOKEN = 'gd_staff_token';
+const LS_API = 'gd_api';
 const state = {
   token: localStorage.getItem(LS_TOKEN) || '',
   user: null,
-  api: (new URLSearchParams(location.search).get('api') || API_URL || '').replace(/\/+$/, ''),
+  api: (new URLSearchParams(location.search).get('api') || localStorage.getItem(LS_API) || API_URL || '').replace(/\/+$/, ''),
   tab: 'home',
   src: 'all', status: 'all', q: '',
   offset: 0, limit: 60, items: [], total: 0, counts: {},
@@ -1421,9 +1430,27 @@ $('staffForm').addEventListener('submit', async (e) => {
 });
 
 /* ---------------- 시작 ---------------- */
+$('apiToggle').addEventListener('click', (e) => {
+  e.preventDefault();
+  $('apiBox').hidden = !$('apiBox').hidden;
+  if (!$('apiBox').hidden && !$('apiUrl').value) $('apiUrl').value = state.api;
+});
+$('apiSave').addEventListener('click', () => {
+  const v = $('apiUrl').value.trim().replace(/\/+$/, '');
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(v)) {
+    $('lgErr').textContent = '웹앱 주소는 https://script.google.com/macros/s/…/exec 형식입니다.';
+    return;
+  }
+  localStorage.setItem(LS_API, v);
+  state.api = v;
+  $('apiBox').hidden = true;
+  $('lgErr').textContent = '';
+  toast('웹앱 주소를 저장했습니다', 'ok');
+});
+
 (async function boot() {
   renderStatusChips();
-  if (!state.api) $('lgErr').textContent = 'API 주소가 아직 설정되지 않았습니다. (index.html의 API_URL)';
+  if (!state.api) { $('lgErr').textContent = '웹앱 주소가 아직 설정되지 않았습니다. 아래 “웹앱 주소 설정”에서 한 번만 넣어 주세요.'; $('apiBox').hidden = false; }
   if (!state.token) { showLogin(); return; }
   try {
     const res = await api('me', {}, { silent: true });
