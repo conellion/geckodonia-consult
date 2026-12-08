@@ -383,3 +383,89 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--pink);border-col
 .ev-item span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ev-item select{width:58px;padding:4px 2px;font-size:12px}
 @media(max-width:520px){.ev-items{grid-template-columns:1fr}}
+/* =====================================================================
+ * v1.5.0 — 펫살롱 타임라인 · 장바구니 · 재고 차트 · 마스터 · 보호자 뷰
+ * ===================================================================== */
+
+.chip.mini{font-size:10.5px;padding:2px 7px;border-radius:7px}
+.chip .btn.sm{margin-left:6px}
+.spacer{flex:1}
+
+/* ---------- 펫살롱 ---------- */
+.salon-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(190px,1fr);gap:10px;overflow-x:auto;
+  border:1px solid var(--line);border-radius:var(--radius);background:#fff;padding:10px}
+.salon-col{border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:190px}
+.salon-col.off{opacity:.55;background:#FAFAFA}
+.salon-col-h{padding:8px 10px;background:#FAF7F8;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.salon-col-h b{font-size:13px;color:var(--ink-strong)}
+.salon-slot{display:grid;grid-template-columns:44px 1fr;border-bottom:1px dashed #F1F1F1;min-height:44px}
+.salon-slot:last-child{border-bottom:0}
+.salon-t{font-size:10px;color:var(--idle);padding:6px 4px;text-align:right;border-right:1px solid #F6F6F6}
+.salon-cell{padding:3px;display:flex;flex-direction:column;gap:3px}
+.salon-bk{border:1px solid #F0DDE4;background:#FFF7F9;border-radius:9px;padding:6px 7px;cursor:pointer;font-size:11px;line-height:1.3}
+.salon-bk:hover{outline:2px solid var(--pink)}
+.salon-bk .salon-bk-t{font-size:10px;font-weight:800;color:var(--red-dark)}
+.salon-bk .salon-bk-n{font-weight:700;color:var(--ink-strong);font-size:12px}
+.salon-bk.ok{background:#EDF4FF;border-color:#C5D8F5}
+.salon-bk.warn{background:#FFF6E0;border-color:#F0D89A}
+.salon-bk.done{background:#E9F7F2;border-color:#B9E2D5}
+.salon-bk.bad{background:#FDECEC;border-color:#F3BFBF}
+.salon-bk.off{background:#F5F5F5;border-color:#E5E5E5;opacity:.7}
+.salon-week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.salon-wday{border:1px solid var(--line);border-radius:12px;background:#fff;padding:8px;min-height:120px}
+.salon-wday.today{outline:2px solid var(--pink)}
+.salon-wday-h{display:flex;flex-direction:column;gap:2px;margin-bottom:6px;font-size:12px}
+.salon-wbk{border-left:3px solid var(--magenta);background:#FFF9FA;border-radius:6px;padding:4px 6px;margin-bottom:4px;font-size:11px;cursor:pointer}
+.salon-wbk.ok{border-color:#4A7BC8}.salon-wbk.done{border-color:#2E9E7E}.salon-wbk.bad{border-color:var(--bad)}
+.salon-month{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.salon-mh{font-size:11px;color:var(--idle);text-align:center;padding:4px}
+.salon-mcell{border:1px solid var(--line);border-radius:9px;min-height:74px;padding:6px;background:#fff;font-size:11px}
+.salon-mcell.today{outline:2px solid var(--pink)}
+.salon-mcell.empty-cell{background:#FBFBFB;border-style:dashed}
+.salon-mday{font-weight:800;color:var(--ink-strong)}
+.salon-mn{color:var(--red);font-weight:700}
+.price-box{margin-top:6px;padding:9px 11px;border:1px dashed #F0DDE4;border-radius:10px;background:#FFFCFD;font-size:12px}
+.price-box b.red,.red{color:var(--red)}
+
+/* ---------- 장바구니 · 결제 ---------- */
+.cart-dog{border-top:1px dashed var(--line);padding-top:6px;margin-top:6px}
+.cart-line{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #FAFAFA;font-size:12.5px;flex-wrap:wrap}
+.cart-line:last-child{border-bottom:0}
+.pay-lines{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:8px 0;max-height:210px;overflow:auto}
+.pay-sum{font-size:13px;display:flex;flex-direction:column;gap:2px;align-items:flex-end;margin:8px 0}
+.pay-sum .big{font-size:19px;font-weight:900;color:var(--red)}
+.recall{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:12px}
+.recall.bad{border-color:#F3BFBF;background:#FFF9F9}
+.taglist{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(max-width:720px){.taglist{grid-template-columns:1fr}}
+
+/* ---------- 재고 차트 ---------- */
+.chart{display:flex;align-items:flex-end;gap:10px;height:190px;padding:10px 4px 0;overflow-x:auto}
+.chart-col{flex:1;min-width:52px;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
+.chart-bars{flex:1;display:flex;align-items:flex-end;gap:3px;width:100%;justify-content:center}
+.chart-bars .bar{width:14px;border-radius:4px 4px 0 0;min-height:2px;transition:height .3s}
+.chart-bars .bar.cur{background:var(--red)}
+.chart-bars .bar.cur.low{background:#E59A00}
+.chart-bars .bar.safe{background:#E9C7CF}
+.chart-lb{font-size:10px;color:var(--idle);text-align:center;line-height:1.2;height:24px}
+.chart-v{font-size:11px;font-weight:800;color:var(--ink-strong)}
+.swatch{display:inline-block;width:16px;height:16px;border-radius:5px;border:1px solid var(--line)}
+
+/* ---------- 보호자 뷰 ---------- */
+.guardian{max-width:640px;margin:0 auto;padding:12px 4px 40px}
+.g-head{background:linear-gradient(150deg,#C80808,#9B0000);color:#fff;border-radius:16px;padding:18px;margin-bottom:12px}
+.g-mark{font-family:'Bebas Neue',Impact,sans-serif;font-size:30px;letter-spacing:.06em}
+.g-sub{font-size:11px;opacity:.86;letter-spacing:.06em}
+.g-who{font-size:16px;font-weight:800;margin-top:8px}
+.g-next{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--pink-2);font-size:12.5px}
+.g-rec{border-top:1px dashed var(--line);padding-top:8px;margin-top:8px}
+.ba{display:flex;gap:8px;margin:8px 0}
+.ba figure{margin:0;flex:1;text-align:center}
+.ba img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.ba figcaption{font-size:10px;color:var(--idle);margin-top:3px;letter-spacing:.06em}
+.cond{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+
+/* ---------- 동의서 ---------- */
+.terms{font-size:12.5px;line-height:1.6;color:#3D3D3D;padding-left:18px;margin:8px 0}
+.sign{margin-top:8px}
+.sign canvas{width:100%;height:160px;border:1px dashed #D9D9D9;border-radius:10px;background:#FCFCFC;touch-action:none}
