@@ -107,6 +107,7 @@ function signOut(silent) {
 function saveToken(t) { state.token = t; localStorage.setItem('petko_token', t); }
 
 function boot() {
+  if (new URLSearchParams(location.search).has('demo')) { hideBoot(); viewLogin(); return; }
   var saved = localStorage.getItem('petko_token');
   if (!apiUrl()) { renderSetup(); return; }
   if (!saved) { location.hash = '#/login'; route(); hideBoot(); return; }
@@ -241,6 +242,7 @@ function bindDateNav(id, rerender) {
 
 /* ------------------------------ login ------------------------------ */
 function viewLogin() {
+  var demo = new URLSearchParams(location.search).has('demo');
   showShell(false);
   var v = $('#view');
   v.innerHTML = '<div class="login"><div class="login-box">' +
@@ -250,10 +252,12 @@ function viewLogin() {
     '<label class="f"><span class="l">PIN (4자리)</span><input id="lgPin" type="text" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="current-password"></label>' +
     '<div class="login-err" id="lgErr"></div>' +
     '<button class="btn primary block" id="lgGo" style="margin-top:8px">로그인</button>' +
+    (demo ? '<div class="chip warn" style="margin-top:10px">미리보기 모드 · 실제 로그인은 배포 후</div>' : '') +
     '<div class="muted" style="margin-top:14px;text-align:center">PIN을 잊었다면 경영지원(내선)에 문의하세요.</div>' +
     '<div style="text-align:center;margin-top:14px"><a class="muted" href="#" id="lgApi">웹앱 주소 설정</a></div>' +
     '</div></div>';
   var go = function () {
+    if (demo) { $('#lgErr').textContent = '미리보기 모드입니다. (배포 후 실제 로그인)'; return; }
     var name = $('#lgName').value.trim(), pin = $('#lgPin').value.trim();
     if (!name || !pin) { $('#lgErr').textContent = '이름과 PIN을 입력해 주세요.'; return; }
     $('#lgGo').disabled = true;
