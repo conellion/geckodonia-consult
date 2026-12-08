@@ -143,7 +143,7 @@ function renderSetup() {
 function showShell(on) {
   $('#hdr').hidden = !on; $('#tabs').hidden = !on;
   $('#side').hidden = !on;
-  $('#view').hidden = !on;
+  $('#view').hidden = false;
 }
 
 function paintShell(user) {
