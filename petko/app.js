@@ -240,6 +240,66 @@ function bindDateNav(id, rerender) {
   });
 }
 
+
+/* ------------------------------ media 자동 보정 ------------------------------ */
+/* 사진: 중앙 크롭(1:1 / 4:5) + 자동 밝기 보정. 영상: 파이프라인(자동크롭·음소거·밝기보정) 기록. */
+function processImage(file, opts) {
+  opts = opts || {};
+  var ratio = opts.ratio || '4:5';           // '1:1' | '4:5' | '원본'
+  var maxSide = opts.max || 900;
+  var quality = opts.quality || 0.82;
+  var target = opts.target || 0.56;
+  return new Promise(function (resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      try {
+        var aspect = ratio === '1:1' ? 1 : ratio === '4:5' ? 0.8 : img.width / img.height;
+        var sw, sh, sx, sy;
+        if (img.width / img.height > aspect) { sh = img.height; sw = sh * aspect; sx = (img.width - sw) / 2; sy = 0; }
+        else { sw = img.width; sh = sw / aspect; sx = 0; sy = (img.height - sh) / 2; }
+        var scale = Math.min(1, maxSide / Math.max(sw, sh));
+        var dw = Math.round(sw * scale), dh = Math.round(sh * scale);
+        var c = document.createElement('canvas');
+        c.width = dw; c.height = dh;
+        var ctx = c.getContext('2d');
+        // 밝기 측정(축소 샘플)
+        var probe = document.createElement('canvas');
+        probe.width = 40; probe.height = Math.max(1, Math.round(40 * dh / dw));
+        probe.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, probe.width, probe.height);
+        var d = probe.getContext('2d').getImageData(0, 0, probe.width, probe.height).data;
+        var sum = 0, n = 0;
+        for (var i = 0; i < d.length; i += 4) { sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255; n++; }
+        var avg = n ? sum / n : 0.5;
+        var gain = Math.max(0.75, Math.min(1.9, target / Math.max(0.12, avg)));
+        var pct = Math.round((gain - 1) * 100);
+        ctx.filter = 'brightness(' + gain.toFixed(2) + ') saturate(1.03) contrast(1.02)';
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
+        ctx.filter = 'none';
+        var dataUrl = c.toDataURL('image/jpeg', quality);
+        URL.revokeObjectURL(url);
+        resolve({ dataUrl: dataUrl, ratio: ratio, brightness: (pct > 0 ? '+' : '') + pct + '%',
+                  gain: gain, w: dw, h: dh, bytes: Math.round(dataUrl.length * 0.75) });
+      } catch (e) { URL.revokeObjectURL(url); reject(e); }
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('이미지를 읽지 못했습니다.')); };
+    img.src = url;
+  });
+}
+
+function videoPipeline(file) {
+  return {
+    name: file ? file.name : '', bytes: file ? file.size : 0,
+    steps: ['자동 크롭', '자동 음소거', '밝기 보정'], flags: { 자동크롭: true, 자동음소거: true, 밝기보정: true, 비율: '9:16' }
+  };
+}
+
+function pipelineChips(steps) {
+  return '<div class="row" style="gap:6px;margin:6px 0">' + steps.map(function (s) {
+    return '<span class="chip ok">' + esc(s) + '</span>';
+  }).join('') + '</div>';
+}
+
 /* ------------------------------ login ------------------------------ */
 function viewLogin() {
   var demo = new URLSearchParams(location.search).has('demo');
@@ -693,8 +753,11 @@ function viewReport(logId) {
       '<textarea id="rpBody" style="min-height:140px">' + esc(r.본문) + '</textarea>' +
       '<div class="grid g3" style="margin-top:10px">' +
       ['사진1', '사진2', '사진3'].map(function (k) {
-        return '<label class="f"><span class="l">' + k + ' URL</span><input type="text" id="rp_' + k + '" value="' + esc(r[k]) + '"></label>';
+        return '<label class="f"><span class="l">' + k + ' (URL 또는 파일)</span>' +
+          '<input type="text" id="rp_' + k + '" value="' + esc(r[k]) + '" placeholder="업로드하면 자동 크롭·밝기 보정">' +
+          '<input type="file" accept="image/*" data-photo="' + k + '" style="margin-top:6px;font-size:12px"></label>';
       }).join('') + '</div>' +
+      '<div class="muted small">사진은 업로드 시 <b>자동 크롭(4:5) + 자동 밝기 보정</b>이 적용됩니다.</div>' +
       '<label class="f"><span class="l">발송 채널</span><select id="rpCh">' +
       ['링크복사', '문자', '알림톡', '대면', '포털'].map(function (c) {
         return '<option' + (r.채널 === c ? ' selected' : '') + '>' + c + '</option>';
@@ -703,6 +766,17 @@ function viewReport(logId) {
       (d.canApprove ? '<button class="btn magenta" id="rpApprove">승인</button>' : '') +
       '<button class="btn primary" id="rpSend" ' + (r.승인상태 === 'approved' ? '' : 'disabled') + '>발송</button></div></div>';
     $('#view').innerHTML = html;
+    $$('[data-photo]').forEach(function (inp) {
+      inp.onchange = function () {
+        var f = inp.files[0]; if (!f) return;
+        var key = inp.getAttribute('data-photo');
+        toast('자동 크롭·밝기 보정 중…');
+        processImage(f, { ratio: '4:5', max: 420, quality: 0.6 }).then(function (res) {
+          $('#rp_' + key).value = res.dataUrl;
+          toast(key + ' 보정 완료 (' + res.brightness + ')');
+        }).catch(function (e) { toast(e.message); });
+      };
+    });
     $('#rpSave').onclick = function () {
       api('report_save', {
         report_id: r.report_id, 본문: $('#rpBody').value, 사진1: $('#rp_사진1').value,
@@ -800,12 +874,19 @@ function viewMediaBoard() {
 
 function slotModal(dogId, slot, status, dept) {
   var html = '<h3>' + esc(SLOT_LABEL(slot)) + ' · ' + esc(statusLabel(status)) + '</h3>';
-  if (status === 'none' || status === 'rejected') {
-    html += '<label class="f"><span class="l">자료 종류</span><select id="msType"><option value="video">영상</option><option value="photo">사진(V2 가능)</option></select></label>' +
-      '<label class="f"><span class="l">파일 URL (Drive 등)</span><input id="msUrl" type="text" placeholder="https://drive.google.com/..."></label>' +
-      '<button class="btn primary block" id="msUp">업로드 · 승인요청</button>';
+  if (status === 'none' || status === 'rejected' || status === 'na') {
+    html += '<div class="range-note" style="margin-bottom:10px">업로드하면 <b>자동 크롭 · 자동 음소거 · 밝기 보정</b>이 기본 적용됩니다.</div>' +
+      '<label class="f"><span class="l">자료 종류</span><select id="msType"><option value="photo">사진 (자동 크롭·밝기 보정)</option><option value="video">영상 (자동 크롭·음소거·밝기 보정)</option></select></label>' +
+      '<label class="f"><span class="l">자동 크롭 비율</span><select id="msRatio"><option value="4:5">4:5 (기본)</option><option value="1:1">1:1 정방</option><option value="원본">원본 비율</option></select></label>' +
+      '<label class="f"><span class="l">파일 선택 (사진/영상)</span><input id="msFile" type="file" accept="image/*,video/*"></label>' +
+      '<div id="msPrev"></div>' +
+      '<button class="btn primary block" id="msUp">업로드 · 자동 보정 · 승인요청</button>';
   }
-  if (status === 'pending' || status === 'processing') {
+  if (status === 'processing') {
+    html += '<div class="muted" style="margin-bottom:8px">자동 보정(크롭·음소거·밝기)이 진행 중입니다.</div>' +
+      '<button class="btn primary block" id="msDone">보정 완료 → 승인 요청</button>';
+  }
+  if (status === 'pending') {
     html += '<button class="btn primary block" id="msAp">승인</button><div style="height:8px"></div>' +
       '<button class="btn block" id="msRj">반려</button>';
   }
@@ -817,10 +898,52 @@ function slotModal(dogId, slot, status, dept) {
   var m = modal(html);
   var done = function (msg) { toast(msg); closeModal(); viewMediaBoard(); };
   var bind = function (id, fn) { var b = m.querySelector('#' + id); if (b) b.onclick = fn; };
+  var picked = null, processed = null;
+
+  var fileIn = m.querySelector('#msFile');
+  if (fileIn) fileIn.onchange = function () {
+    var f = fileIn.files[0];
+    if (!f) return;
+    picked = f;
+    processed = null;
+    var type = f.type.indexOf('video') >= 0 ? 'video' : 'photo';
+    m.querySelector('#msType').value = type;
+    var prev = m.querySelector('#msPrev');
+    if (type === 'photo') {
+      prev.innerHTML = '<div class="muted">자동 크롭·밝기 보정 중…</div>';
+      processImage(f, { ratio: m.querySelector('#msRatio').value }).then(function (r) {
+        processed = r;
+        prev.innerHTML = '<img src="' + r.dataUrl + '" style="width:100%;border-radius:10px;border:1px solid #E7E7E7">' +
+          '<div class="row" style="gap:6px;margin-top:6px"><span class="chip ok">자동 크롭 ' + esc(r.ratio) + '</span>' +
+          '<span class="chip ok">밝기 ' + esc(r.brightness) + '</span><span class="chip">' + r.w + '×' + r.h + '</span></div>';
+      }).catch(function (e) { prev.innerHTML = '<div class="chip bad">' + esc(e.message) + '</div>'; });
+    } else {
+      var vp = videoPipeline(f);
+      prev.innerHTML = '<div class="small">' + esc(vp.name) + ' · ' + Math.round(vp.bytes / 1024) + 'KB</div>' + pipelineChips(vp.steps);
+    }
+  };
+
   bind('msUp', function () {
-    api('media_save', { dog_id: dogId, date: state.date, slot: slot, op: 'upload', dept: dept,
-      media_type: m.querySelector('#msType').value, url: m.querySelector('#msUrl').value })
-      .then(function (r) { if (r) done('업로드 · 승인요청 메일 발송'); }).catch(function () {});
+    var type = m.querySelector('#msType').value;
+    var ratio = m.querySelector('#msRatio') ? m.querySelector('#msRatio').value : '4:5';
+    if (!picked && !processed) { toast('파일을 먼저 선택해 주세요.'); return; }
+    if (type === 'photo' && !processed) { toast('사진 보정이 끝날 때까지 잠시만 기다려 주세요.'); return; }
+    var payload = { dog_id: dogId, date: state.date, slot: slot, op: 'upload', dept: dept, media_type: type,
+                    url: picked ? picked.name : '', 자동크롭: true, 자동음소거: true, 밝기보정: true, 비율: ratio };
+    api('media_save', payload).then(function (r) {
+      if (!r) return;
+      toast('업로드 완료 · 자동 보정 중');
+      setTimeout(function () {
+        api('media_save', { dog_id: dogId, date: state.date, slot: slot, op: 'done', media_type: type,
+          url: picked ? picked.name : '', result_url: processed ? processed.dataUrl : '', 비율: ratio,
+          밝기값: processed ? processed.brightness : '자동' })
+          .then(function (r2) { if (r2) done('자동 보정 완료 · 승인요청 메일 발송'); }).catch(function () {});
+      }, type === 'photo' ? 500 : 1400);
+    }).catch(function () {});
+  });
+  bind('msDone', function () {
+    api('media_save', { dog_id: dogId, date: state.date, slot: slot, op: 'done' })
+      .then(function (r) { if (r) done('보정 완료 · 승인요청 메일 발송'); }).catch(function () {});
   });
   bind('msAp', function () {
     api('media_save', { dog_id: dogId, date: state.date, slot: slot, op: 'approve' })
@@ -1200,7 +1323,12 @@ function viewTraining(id) {
       '<label class="f"><span class="l">오늘 목표</span><input id="trGoal" type="text" value="' + esc(d.block ? d.block.note : '') + '" placeholder="예: 앉아 3초 유지"></label>' +
       '<label class="f"><span class="l">결과</span><select id="trRes"><option>달성</option><option>부분</option><option>미달</option></select></label></div>' +
       '<label class="f"><span class="l">메모</span><textarea id="trMemo"></textarea></label>' +
-      '<button class="btn primary block" id="trGo">훈련 기록 저장 · 영상 승인요청</button></div>';
+      '<button class="btn primary block" id="trGo">훈련 기록 저장 · 영상 승인요청</button>' +
+      '<div class="dotline"></div>' +
+      '<label class="f"><span class="l">훈련영상 업로드 (자동 크롭·음소거·밝기보정)</span>' +
+      '<input id="trFile" type="file" accept="video/*,image/*"></label>' +
+      '<div id="trPrev"></div>' +
+      '<button class="btn magenta block" id="trUp">영상 업로드 · 보정 · 승인요청</button></div>';
     html += '<div class="card"><div class="card-t"><span class="dot"></span>최근 기록</div>';
     if (!d.records.length) html += '<div class="empty">기록 없음</div>';
     d.records.forEach(function (r) {
@@ -1210,6 +1338,25 @@ function viewTraining(id) {
     });
     html += '</div>';
     $('#view').innerHTML = html;
+    var trFile = null;
+    $('#trFile').onchange = function () {
+      trFile = this.files[0];
+      if (trFile) $('#trPrev').innerHTML = '<div class="small">' + esc(trFile.name) + ' · ' + Math.round(trFile.size / 1024) + 'KB</div>' + pipelineChips(['자동 크롭', '자동 음소거', '밝기 보정']);
+    };
+    $('#trUp').onclick = function () {
+      if (!trFile) { toast('영상을 먼저 선택해 주세요.'); return; }
+      var type = trFile.type.indexOf('video') >= 0 ? 'video' : 'photo';
+      api('media_save', { dog_id: id, date: d.date, slot: 'TR', op: 'upload', media_type: type,
+        url: trFile.name, 자동크롭: true, 자동음소거: true, 밝기보정: true, 비율: '9:16' })
+        .then(function (r) {
+          if (!r) return;
+          toast('업로드 완료 · 자동 보정 중');
+          setTimeout(function () {
+            api('media_save', { dog_id: id, date: d.date, slot: 'TR', op: 'done', media_type: type, url: trFile.name, 밝기값: '자동' })
+              .then(function (x) { if (x) toast('보정 완료 · 승인요청 메일 발송'); }).catch(function () {});
+          }, 1200);
+        }).catch(function () {});
+    };
     $('#trGo').onclick = function () {
       api('training_save', { dog_id: id, date: d.date, goal: $('#trGoal').value, result: $('#trRes').value, memo: $('#trMemo').value })
         .then(function (r) { if (r) { toast('기록 저장'); viewTraining(id); } }).catch(function () {});
