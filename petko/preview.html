@@ -18,7 +18,13 @@
   var q = new URLSearchParams(location.search);
   var u = q.get('u') || 'index.html#/login';
   var w = +(q.get('w') || 390), h = +(q.get('h') || 844);
-  if (q.get('mode')) u += (u.indexOf('?') >= 0 ? '&' : '?') + 'demo=1';
+  if (q.get('mode')) {
+    var parts = u.split('#');
+    var base = parts[0];
+    var hash = parts.length > 1 ? '#' + parts[1] : '';
+    base += (base.indexOf('?') >= 0 ? '&' : '?') + 'demo=1';
+    u = base + hash;
+  }
   var wrap = document.getElementById('wrap');
   wrap.style.width = w + 'px';
   wrap.style.height = h + 'px';
