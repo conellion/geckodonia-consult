@@ -1,0 +1,52 @@
+function diagCache() {
+  var o = {};
+  var c = CacheService.getScriptCache();
+  // 1) 평문(비압축) 분할 저장 한계 — 60,000자 / 90,000자
+  var s60 = '';
+  for (var i = 0; i < 12000; i++) s60 += '가나다라마';
+  o.s60 = s60.length;
+  try { c.put('pe151:p6', s60, 60); o.back60 = (c.get('pe151:p6') || '').length; } catch (e) { o.err60 = String(e); }
+  var s90 = s60 + s60.substring(0, 30000);
+  try { c.put('pe151:p9', s90, 60); o.back90 = (c.get('pe151:p9') || '').length; } catch (e2) { o.err90 = String(e2); }
+  // 2) gzip 왕복 — 어디서 깨지는지
+  try {
+    var blob = Utilities.gzip(Utilities.newBlob('가나다 ABC'));
+    var bytes = blob.getBytes();
+    o.gzBytes = bytes.length;
+    var b64 = Utilities.base64Encode(bytes);
+    o.gzB64 = b64.substring(0, 10);
+    var back2 = Utilities.base64Decode(b64);
+    o.decBytes = back2.length;
+    var blob2 = Utilities.newBlob(back2);
+    o.blobType = blob2.getContentType();
+    var un = Utilities.ungzip(blob2);
+    o.ungz = un.getDataAsString();
+  } catch (e3) { o.gzErr = String(e3); }
+  // 3) Sheets API 직접 호출
+  try {
+    var tok = ScriptApp.getOAuthToken();
+    o.tok = tok ? tok.substring(0, 12) : 'none';
+    var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + CONFIG.SPREADSHEET_ID +
+      '/values:batchGet?majorDimension=ROWS&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER' +
+      '&ranges=' + encodeURIComponent("'직원'") + '&ranges=' + encodeURIComponent("'설정'");
+    var t0 = new Date().getTime();
+    var r = UrlFetchApp.fetch(url, { method: 'get', headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
+    o.apiMs = new Date().getTime() - t0;
+    o.apiCode = r.getResponseCode();
+    o.apiBody = String(r.getContentText()).substring(0, 160);
+  } catch (e4) { o.apiErr = String(e4); }
+  // 4) fetchAll
+  try {
+    var tok2 = ScriptApp.getOAuthToken();
+    var base = 'https://sheets.googleapis.com/v4/spreadsheets/' + CONFIG.SPREADSHEET_ID + '/values:batchGet?majorDimension=ROWS';
+    var t1 = new Date().getTime();
+    var rs = UrlFetchApp.fetchAll([
+      { url: base + '&ranges=' + encodeURIComponent("'직원'"), headers: { Authorization: 'Bearer ' + tok2 }, muteHttpExceptions: true },
+      { url: base + '&ranges=' + encodeURIComponent("'설정'"), headers: { Authorization: 'Bearer ' + tok2 }, muteHttpExceptions: true }
+    ]);
+    o.allMs = new Date().getTime() - t1;
+    o.allCodes = rs.map(function (x) { return x.getResponseCode(); }).join(',');
+  } catch (e5) { o.allErr = String(e5); }
+  Logger.log('DIAG ' + JSON.stringify(o));
+  return JSON.stringify(o);
+}
