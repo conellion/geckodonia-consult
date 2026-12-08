@@ -6,6 +6,7 @@
   --hdr-h:56px; --tab-h:58px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;padding:0}
 body{
   font-family:'Noto Sans KR',Pretendard,system-ui,-apple-system,sans-serif;
