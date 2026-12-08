@@ -1,0 +1,36 @@
+function diagCache() {
+  var o = {};
+  var c = CacheService.getScriptCache();
+  o.on = CACHE_ON;
+  o.gz = cacheCanGzip_();
+  try { c.put('pe151:dk', 'J:{"a":1}', 60); o.raw = c.get('pe151:dk'); } catch (e) { o.rawErr = String(e); }
+  var big = '';
+  for (var i = 0; i < 3000; i++) big += '가나다라마';
+  o.bigLen = big.length;
+  try { c.put('pe151:dk2', big, 60); o.bigBack = (c.get('pe151:dk2') || '').length; } catch (e2) { o.bigErr = String(e2); }
+  var enc = cacheEncode_({ a: 1, b: '값' });
+  o.enc = enc.substring(0, 14);
+  o.dec = JSON.stringify(cacheDecode_(enc));
+  o.putOk = String(cachePut_('probe', { x: 1 }, 60));
+  o.getOk = JSON.stringify(cacheGet_('probe'));
+  o.ver = String(cacheVerOf_('직원'));
+  o.tabPut = String(cachePut_('tab:직원:' + o.ver, [[1, 2], [3, 4]], 60));
+  o.tabGet = JSON.stringify(cacheGet_('tab:직원:' + o.ver));
+  o.key = respKey_('board', ['x']);
+  o.key2 = respKey_('board', ['x']);
+  o.bulkOff = String(cacheGet_('bulk_off'));
+  o.v150 = String(cacheGet_('v150ok'));
+  var t0 = new Date().getTime();
+  try { o.rows = values_('직원').length; } catch (e3) { o.rowsErr = String(e3); }
+  o.t1 = new Date().getTime() - t0;
+  t0 = new Date().getTime();
+  try { o.rows2 = values_('설정').length; } catch (e4) { o.rows2Err = String(e4); }
+  o.t2 = new Date().getTime() - t0;
+  o.tabAfter = cacheGet_('tab:직원:' + String(cacheVerOf_('직원'))) ? 'hit' : 'miss';
+  try { o.batch = String(fetchBatch_(['직원', '설정'])); } catch (e5) { o.batchErr = String(e5); }
+  o.bulkAfter = String(cacheGet_('bulk_off'));
+  o.bigChunk = String(cachePut_('chunkprobe', o.rows ? new Array(3000).join('가나다라마') : '', 60));
+  o.chunkBack = String((cacheGet_('chunkprobe') || '').length);
+  Logger.log('DIAG ' + JSON.stringify(o));
+  return JSON.stringify(o);
+}
