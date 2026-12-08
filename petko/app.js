@@ -172,7 +172,7 @@ var routes = [
   [/^#\/salon\/?$/, viewSalon, 'salon'],
   [/^#\/cart\/?$/, viewCart, 'cart'],
   [/^#\/inventory\/?$/, viewInventory, 'inventory'],
-  [/^#\/master\/?$/, viewMaster, 'master'],
+  [/^#\/master(?:\?[^]*)?\/?$/, viewMaster, 'master'],
   [/^#\/guardian\/([^/]+)\/?$/, viewGuardianPublic, 'public'],
   [/^#\/consent\/([^/]+)\/?$/, viewConsentPublic, 'public'],
   [/^#\/pay\/([^/]+)\/?$/, viewPay, 'billing'],
@@ -1098,7 +1098,7 @@ function viewDog(id) {
       '<b class="small">현 이용서비스</b> ' + (svcChips(d.현이용서비스) || '<span class="muted">없음</span>') +
       '<span class="spacer"></span>' +
       '<button class="btn sm" id="dgIssue">⚠️ 이슈 체크</button>' +
-      '<button class="btn sm" href="#/cart" onclick="location.hash=\'#/cart\'">🛒 장바구니' + (d.미결제 ? ' ' + money(d.미결제) : '') + '</button>' +
+      '<a class="btn sm" href="#/cart">🛒 장바구니' + (d.미결제 ? ' ' + money(d.미결제) : '') + '</a>' +
       '<a class="btn sm" href="#/salon">✂️ 미용 예약</a>' +
       '<button class="btn sm" id="dgGuardian">보호자 뷰</button></div>';
     if (d.issues && d.issues.length) {
