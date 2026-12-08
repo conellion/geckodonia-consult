@@ -1,15 +1,29 @@
-/* 미리보기(스크린샷용): ?u=<경로>&w=390&h=844 — 앱을 iframe으로 띄워 모바일/데스크톱 화면을 캡처한다. */
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>preview · 펫코도니아 그룹웨어</title>
+<style>
+  html,body{margin:0;background:#EDEDED;font-family:'Noto Sans KR',sans-serif}
+  #wrap{width:390px;height:844px;margin:0 auto;background:#fff;box-shadow:0 0 0 1px #ddd;overflow:hidden}
+  iframe{width:100%;height:100%;border:0;display:block}
+</style>
+</head>
+<body>
+<div id="wrap"><iframe id="f" src="about:blank"></iframe></div>
+<script>
 (function () {
   var q = new URLSearchParams(location.search);
   var u = q.get('u') || 'index.html#/login';
   var w = +(q.get('w') || 390), h = +(q.get('h') || 844);
-  var mode = q.get('mode') || '';
-  if (mode) u += (u.indexOf('?') >= 0 ? '&' : '?') + 'demo=1';
-  document.write(
-    '<!DOCTYPE html><html><head><meta charset="utf-8"><title>preview</title>' +
-    '<style>html,body{margin:0;background:#EDEDED;font-family:sans-serif}' +
-    '.frame{width:' + w + 'px;height:' + h + 'px;margin:0 auto;background:#fff;box-shadow:0 0 0 1px #ddd;overflow:hidden}' +
-    'iframe{width:100%;height:100%;border:0}</style></head><body>' +
-    '<div class="frame"><iframe src="' + u + '"></iframe></div></body></html>'
-  );
+  if (q.get('mode')) u += (u.indexOf('?') >= 0 ? '&' : '?') + 'demo=1';
+  var wrap = document.getElementById('wrap');
+  wrap.style.width = w + 'px';
+  wrap.style.height = h + 'px';
+  document.getElementById('f').src = u;
 })();
+</script>
+</body>
+</html>
