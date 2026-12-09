@@ -2,15 +2,31 @@
 <script>
 var out = document.getElementById('out');
 var log = [];
-function add(s){ log.push(s); out.textContent = log.join('\n'); }
+function add(s){ log.push(String(s)); out.textContent = log.join('\n'); }
+var API = window.PETKO_API || 'https://script.google.com/macros/s/AKfycbzASFj_8pFEGalp8HKzyWsuShSGCqNLdye5FowPqOtNtufFED2GvZF85vSoq1neD7q40A/exec';
+var TOK = localStorage.getItem('petko_token') || '';
+add('token? ' + !!TOK + ' api ' + API.slice(0,30));
 var addrs = ['서울 서초구 강남대로 45','서울 강남구 학동로 210','서울 송파구 올림픽로 300'];
-function one(a){
+function geo(a){
   var u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=ko&q=' + encodeURIComponent(a);
-  return fetch(u).then(function(r){ return r.text().then(function(t){ add('OK ' + r.status + ' ' + a + ' :: ' + t.slice(0,120)); }); })
-    .catch(function(e){ add('ERR ' + a + ' :: ' + e); });
+  return fetch(u).then(function(r){ return r.json(); }).then(function(arr){
+    if (arr && arr.length) return {주소:a, lat:Number(arr[0].lat), lng:Number(arr[0].lon), 출처:'Nominatim', 정확도:'주소'};
+    add('EMPTY ' + a); return null;
+  }).catch(function(e){ add('GEOERR ' + a + ' ' + e); return null; });
 }
-add('start');
-var i=0;
-function next(){ if(i>=addrs.length){ add('done'); return; } one(addrs[i++]).then(function(){ setTimeout(next, 1200); }); }
-next();
+var items = [];
+var i = 0;
+function step(){
+  if (i >= addrs.length) { save(); return; }
+  geo(addrs[i++]).then(function(it){ if (it) items.push(it); setTimeout(step, 1200); });
+}
+function save(){
+  add('saving ' + JSON.stringify(items));
+  fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify({action:'pickdrop_geo_save', token:TOK, items:items})})
+    .then(function(r){ return r.text(); })
+    .then(function(t){ add('SAVE ' + String(t).slice(0,400)); })
+    .catch(function(e){ add('SAVEERR ' + e); });
+}
+step();
 </script>
