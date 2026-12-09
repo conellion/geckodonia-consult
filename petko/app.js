@@ -5136,8 +5136,17 @@ function pdRender(d, meta) {
   if (PD.map && (!PD.map._container || !document.body.contains(PD.map._container))) pdMapReset();
   var head = $('#pdDateLabel');
   if (head) head.textContent = d.dateLabel;
+  /* 20초 폴링마다 목록을 통째로 다시 그리면 스크롤·포커스가 튀고 참조가 바뀐다 — 바뀐 게 없으면 그대로 둔다. */
+  var sig = PD.round + '#' + (d.date || '') + '#' + JSON.stringify(d.stats || {}) + '#' +
+    (d.stops || []).map(function (s2) {
+      return [s2.stop_id, s2.호차, s2.순번, s2.상태, s2.도착예상, s2.특이사항, s2.완료시각, (s2.서비스 || {}).연결, (s2.서비스 || {}).금액].join(':');
+    }).join('|') + '#' + (d.rounds || []).map(function (r) {
+      return (r.차량 || []).map(function (v) { return (v.plan ? v.plan.plan_id + v.plan.모드 + v.plan.총거리km : '-'); }).join(',');
+    }).join('/');
+  var changed = PD.sideSig !== sig;
+  if (changed) PD.sideSig = sig;
   var kpi = $('#pdKpi');
-  if (kpi) {
+  if (kpi && changed) {
     var st = d.stats || {};
     kpi.innerHTML =
       stat('픽업', nf(st.픽업)) + stat('드랍', nf(st.드랍)) +
@@ -5146,8 +5155,10 @@ function pdRender(d, meta) {
       stat('특이사항', nf(st.특이), st.특이 > 0);
   }
   var side = $('#pdSide');
-  if (side) side.innerHTML = pdSideHtml(d);
-  pdBindSide(d);
+  if (side && changed) {
+    side.innerHTML = pdSideHtml(d);
+    pdBindSide(d);
+  }
   pdMapInit(d);
   pdMapDraw(d);
   pdNoticeHtml(d);
