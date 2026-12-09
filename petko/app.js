@@ -5025,10 +5025,9 @@ function pdNum(v) { return (v === null || v === undefined || v === '') ? null : 
 function pdTime(v) {
   if (v === null || v === undefined || v === '') return '';
   var s = String(v);
-  var iso = s.match(/T(\d{2}):(\d{2})/);
-  if (iso) return iso[1] + ':' + iso[2];
-  var hm = s.match(/^(\d{1,2}):(\d{2})$/);
-  if (hm) return (hm[1].length < 2 ? '0' : '') + hm[1] + ':' + hm[2];
+  /* '10:14' · '2026-12-09 10:14:00' · '10:14 · 2026-12-09' · '1899-12-30T08:40:00.000Z' 모두 처리 */
+  var hm = s.match(/(\d{1,2}):(\d{2})/);
+  if (hm) return pad2(+hm[1]) + ':' + hm[2];
   var n = Number(s);
   if (!isNaN(n) && n >= 0 && n < 1) {
     var mins = Math.round(n * 24 * 60);
@@ -5066,6 +5065,7 @@ function viewPickdrop() {
     '<a class="btn sm" href="#/cart">미결제 장바구니</a>') +
     pdDateRow(state.pdData || PD.data) +
     '<div class="grid g5" id="pdKpi" style="margin-bottom:10px"></div>' +
+    '<div id="pdNotices"></div>' +
     '<div class="pd-wrap">' +
       '<div class="card pd-mapcard"><div id="pdMap" class="pd-map"><div class="pd-mapfallback">지도를 불러오는 중…</div></div>' +
         '<div class="pd-legend"><span class="pd-dot" style="background:#C80808"></span>1호차' +
@@ -5073,8 +5073,7 @@ function viewPickdrop() {
         '<span class="pd-dot" style="background:#9B9B9B"></span>미배정' +
         '<span class="spacer"></span><span class="muted" id="pdGeoNote"></span></div></div>' +
       '<div class="pd-side" id="pdSide"><div class="empty">불러오는 중…</div></div>' +
-    '</div>' +
-    '<div id="pdNotices"></div>';
+    '</div>';
   var prev = function () { pdShift(-1); };
   var next = function () { pdShift(1); };
   if ($('#pdPrev')) $('#pdPrev').onclick = prev;
@@ -5181,7 +5180,7 @@ function pdStopById(d, id) {
 function pdStatusChip(s) {
   if (s.상태 === '완료') {
     if (Number(s.지연분) > 0) return '<span class="chip bad mini">완료 · ' + s.지연분 + '분 지연</span>';
-    return '<span class="chip ok mini">완료' + (s.완료시각 ? ' ' + esc(String(s.완료시각).substring(11, 16)) : '') + '</span>';
+    return '<span class="chip ok mini">완료' + (s.완료시각 ? ' ' + esc(pdTime(s.완료시각)) : '') + '</span>';
   }
   if (s.상태 === '미도착') return '<span class="chip bad mini">미도착</span>';
   if (s.특이사항) return '<span class="chip warn mini">특이사항</span>';
@@ -5247,7 +5246,7 @@ function pdSideHtml(d) {
           (plan ? '경로 다시' : '경로 설정') + '</button></div>';
     if (plan) {
       html += '<div class="muted" style="margin:-2px 0 6px">출발 ' + esc(pdTime(plan.출발)) + ' · 계산 ' + esc((plan.계산출처 || ''));
-      if (plan.계산시각) html += ' · ' + esc(String(plan.계산시각).substring(11, 16));
+      if (plan.계산시각) html += ' · ' + esc(pdTime(plan.계산시각));
       html += '</div>';
     }
     if (!x.스톱.length) html += '<div class="empty" style="padding:14px">배정된 집이 없습니다.</div>';
@@ -5680,7 +5679,7 @@ function pdCompleteModal(stopId) {
 
 function pdResultToast(r) {
   if (!r) return;
-  var msg = '완료 ' + (r.완료시각 ? String(r.완료시각).substring(11, 16) : '');
+  var msg = '완료 ' + (r.완료시각 ? pdTime(r.완료시각) : '');
   if (r.지연분 > 0) msg += ' · ' + r.지연분 + '분 지연(' + r.지연율 + '%)';
   if (r.다음) msg += ' → 다음 ' + r.다음.개체 + ' 예상 ' + r.다음.도착예상;
   else if (r.남은 && r.남은.length) msg += ' → 남은 ' + r.남은.length + '곳';
@@ -5750,7 +5749,7 @@ function pdNoticeHtml(d) {
   var html = '<div class="card pd-notice"><div class="card-t"><span class="dot"></span>픽드랍 특이사항 알림' +
     '<span class="spacer"></span><span class="muted">최근 ' + list.length + '건</span></div>';
   list.forEach(function (n) {
-    html += '<div class="pd-notice-row"><span class="chip ' + (n.읽음 ? 'mini' : 'bad mini') + '">' + esc(String(n.시각).substring(11, 16)) + '</span>' +
+    html += '<div class="pd-notice-row"><span class="chip ' + (n.읽음 ? 'mini' : 'bad mini') + '">' + esc(pdTime(n.시각)) + '</span>' +
       '<div class="pd-notice-t"><b>' + esc(n.제목) + '</b><div class="muted">' + esc(String(n.본문 || '').split('\n').join(' · ')) + '</div></div>' +
       (n.읽음 ? '' : '<button class="btn sm" data-pd-read="' + esc(n.알림_id) + '">확인</button>') + '</div>';
   });
