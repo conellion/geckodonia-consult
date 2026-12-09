@@ -5041,7 +5041,7 @@ function viewPickdrop() {
   v.innerHTML = pageHead('픽드랍 라이브맵', '보호자 집 · 1·2회차 추천경로 · 완료/지연 · 팀장 알림',
     '<a class="btn sm" href="#/cart">미결제 장바구니</a>') +
     pdDateRow(state.pdData || PD.data) +
-    '<div class="grid g4" id="pdKpi" style="margin-bottom:10px"></div>' +
+    '<div class="grid g5" id="pdKpi" style="margin-bottom:10px"></div>' +
     '<div class="pd-wrap">' +
       '<div class="card pd-mapcard"><div id="pdMap" class="pd-map"><div class="pd-mapfallback">지도를 불러오는 중…</div></div>' +
         '<div class="pd-legend"><span class="pd-dot" style="background:#C80808"></span>1호차' +
@@ -5267,18 +5267,15 @@ function pdMapDraw(d) {
     }
     return;
   }
-  /* 같은 좌표에 픽업·드랍 핀이 겹치면 드랍 핀을 살짝 비켜 놓는다(30m). */
-  var seenAt = {};
+  /* 지도에는 지금 보고 있는 회차(1회차 픽업 / 2회차 드랍)의 집만 그린다 — 같은 집이 두 번 찍히지 않게. */
   function pinLatLng(s) {
     var lat = pdNum(s.lat), lng = pdNum(s.lng);
     if (lat === null || lng === null) return null;
-    var key = lat.toFixed(5) + ',' + lng.toFixed(5);
-    if (s.구분 === '드랍' && seenAt[key]) { lat = lat - 0.00032; lng = lng + 0.00032; }
-    seenAt[key] = true;
     return [lat, lng];
   }
+  var visStops = (d.stops || []).filter(function (s) { return !s.회차 || s.회차 === PD.round; });
   /* 폴링(20초)마다 마커를 새로 만들면 팝업이 닫히고 깜빡인다 — 바뀐 게 없으면 그대로 둔다. */
-  var sig = (d.stops || []).map(function (s) {
+  var sig = PD.round + '|' + visStops.map(function (s) {
     return [s.stop_id, s.상태, s.순번, s.호차, s.lat, s.lng, s.도착예상, s.특이사항].join(':');
   }).join('|') + '#' + (d.center ? d.center.lat : '');
   if (PD.mapSig === sig && PD.layer) { pdDrawRoutes(d); return; }
@@ -5293,7 +5290,7 @@ function pdMapDraw(d) {
     PD.layer.addLayer(cm);
     all.push([d.center.lat, d.center.lng]);
   }
-  (d.stops || []).forEach(function (s) {
+  visStops.forEach(function (s) {
     var ll = pinLatLng(s);
     if (!ll) return;
     var lat = ll[0], lng = ll[1];
