@@ -5566,7 +5566,7 @@ function pdRouteModal(roundKey, vehicle, focusDog) {
   modal('<h3>' + esc(round.회차 + ' ' + round.이름) + ' · ' + esc(vehicle) + ' 경로 설정</h3>' +
     '<div class="muted">체크한 집만 배당합니다. 거리·시간은 무료 도로 경로(OSRM)로 계산하고, 응답이 없으면 직선 추정으로 배당합니다.</div>' +
     '<div class="row" style="margin:10px 0"><label class="f" style="max-width:150px"><span class="l">출발 시각</span>' +
-      '<input type="time" id="pdDepart" value="' + esc(round.출발 || '08:00') + '"></label>' +
+      '<input type="time" id="pdDepart" value="' + esc(pdTime(round.출발) || '08:00') + '"></label>' +
       '<div><span class="l" style="display:block;font-size:12px;color:var(--idle);margin-bottom:5px">배당 기준</span><div class="row" id="pdModes">' + modes + '</div></div></div>' +
     '<div class="pd-picks">' + rows + '</div>' +
     '<div class="foot"><button class="btn" data-pd-close="1">닫기</button>' +
@@ -5601,7 +5601,7 @@ function pdAssign(roundKey, vehicle) {
   var ids = [];
   $$('[data-pd-pick]').forEach(function (c) { if (c.checked) ids.push(c.getAttribute('data-pd-pick')); });
   if (!ids.length) { toast('배당할 집을 하나 이상 체크해 주세요.'); return; }
-  var depart = $('#pdDepart') ? $('#pdDepart').value : (round.출발 || '');
+  var depart = $('#pdDepart') ? $('#pdDepart').value : (pdTime(round.출발) || '');
   var picks = [];
   ids.forEach(function (id) { var s = pdStopById(d, id); if (s) picks.push(s); });
   var go = $('#pdGo');
