@@ -5865,6 +5865,12 @@ function pdNoticeHtml(d) {
 
 
 
+
+
+
+
+
+
 /* ===== v1.6.1 BEGIN ===== */
 /* ============================================================
  * v1.6.1 프론트 (A) — 정식 브랜딩 · iOS PWA · 기능 설명서 · 알림센터 · 채팅
@@ -5886,6 +5892,8 @@ function v161AppKind(hash) {
 
 function v161ApplyBrand() {
   var kind = v161AppKind();
+  var vw = document.querySelector('#view');
+  if (vw && kind !== 'guardian') vw.hidden = false;
   var b = V161.brand[kind];
   var title = b + ' (' + b2en(kind) + ')';
   try { document.title = title; } catch (e) { }
@@ -6369,6 +6377,7 @@ function v161GuardianView(tok) {
   GNOTE.tok = tok;
   $('#hdr').hidden = true; $('#side').hidden = true; $('#tabs').hidden = true;
   var v = $('#view');
+  v.hidden = false;
   v.innerHTML = '<div class="empty">펫코노트 불러오는 중…</div>';
   api('guardian', { g: tok }).then(function (d) {
     GNOTE.data = d;
@@ -8937,9 +8946,6 @@ function v161NextStopModal(roundKey, vehicle, doneId) {
       note.insertAdjacentHTML('beforeend', html);
     }, 0);
   };
-  for (var i = 0; i < routes.length; i++) {
-    if (String(routes[i][0]).indexOf('guardian') >= 0) routes[i][1] = v161GuardianView;
-  }
 })();
 
 /* ===== v1.6.1 END ===== */
