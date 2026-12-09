@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>geo test</title><pre id="out">loading</pre>
+<script>
+var out = document.getElementById('out');
+var log = [];
+function add(s){ log.push(s); out.textContent = log.join('\n'); }
+var addrs = ['서울 서초구 강남대로 45','서울 강남구 학동로 210','서울 송파구 올림픽로 300'];
+function one(a){
+  var u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=ko&q=' + encodeURIComponent(a);
+  return fetch(u).then(function(r){ return r.text().then(function(t){ add('OK ' + r.status + ' ' + a + ' :: ' + t.slice(0,120)); }); })
+    .catch(function(e){ add('ERR ' + a + ' :: ' + e); });
+}
+add('start');
+var i=0;
+function next(){ if(i>=addrs.length){ add('done'); return; } one(addrs[i++]).then(function(){ setTimeout(next, 1200); }); }
+next();
+</script>
