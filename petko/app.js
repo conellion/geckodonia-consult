@@ -70,12 +70,22 @@ function api(action, params) {
   var url = apiUrl();
   if (!url) return Promise.reject(new ApiError('no_api', '웹앱 주소가 설정되지 않았습니다.'));
   var body = Object.assign({ action: action, token: state.token }, params || {});
-  return fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(body),
-    redirect: 'follow'
-  }).then(function (r) { return r.json(); }).then(function (j) {
+  /* v1.6.1 — Apps Script 동시 호출·일시 오류(네트워크/5xx)는 한 번 더 시도한다. */
+  function v161Fetch(tries) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body),
+      redirect: 'follow'
+    }).then(function (r) {
+      if (!r.ok && tries > 0) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).catch(function (e) {
+      if (tries <= 0) throw e;
+      return new Promise(function (res) { setTimeout(res, 900); }).then(function () { return v161Fetch(tries - 1); });
+    });
+  }
+  return v161Fetch(2).then(function (j) {
     if (!j.ok) {
       var PUBLIC = ['guardian', 'salon_consent', 'salon_consent_save'];
       if (['expired', 'bad_token', 'no_token'].indexOf(j.code) >= 0 && PUBLIC.indexOf(action) < 0) { signOut(true); }
@@ -5788,6 +5798,8 @@ function pdNoticeHtml(d) {
   }
   if (newest) PD.lastNotice = newest.알림_id;
 }
+
+
 
 
 
