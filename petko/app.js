@@ -4615,6 +4615,8 @@ function cartPayModal(ownerId) {
       }).join('') + '</div>' +
       '<div class="pay-sum"><div>정가 <b>' + money(d.total.정가) + '원</b></div><div>할인 <b>' + money(d.total.할인) + '원</b></div>' +
       '<div class="big">최종 ' + money(d.total.합계) + '원</div></div>' +
+      '<label class="f"><span class="l">쿠폰(선택)</span><select id="cpCoupon"><option value="">적용 안 함</option></select></label>' +
+      '<div class="muted" id="cpCouponInfo">쿠폰을 고르면 할인이 반영됩니다.</div>' +
       '<label class="f"><span class="l">결제수단</span><select id="cpMethod">' + d.methods.map(function (m) {
         return '<option>' + esc(m) + '</option>';
       }).join('') + '</select></label>' +
@@ -4622,11 +4624,29 @@ function cartPayModal(ownerId) {
       '<label class="f"><span class="l">현금영수증(선택)</span><input type="text" id="cpReceipt" placeholder="휴대폰/사업자번호"></label>' +
       '<div class="foot"><button class="btn" id="cpX">닫기</button><button class="btn primary" id="cpPay">결제 완료</button></div>';
     modal(html);
+    var cpDiscount = 0, cpId = '';
+    api('coupon_list', { owner_id: ownerId, 사용가능: 1 }).then(function (cd) {
+      var sel = $('#cpCoupon');
+      if (!sel) return;
+      var list = (cd && cd.items) || [];
+      if (!list.length) { $('#cpCouponInfo').textContent = '이 보호자가 쓸 수 있는 쿠폰이 없습니다.'; return; }
+      sel.innerHTML = '<option value="">적용 안 함</option>' + list.map(function (c) {
+        return '<option value="' + esc(c.coupon_id) + '">' + esc(c.명칭) + ' · ' + esc(c.할인표시) + ' (' + esc(c.코드) + ')</option>';
+      }).join('');
+      sel.onchange = function () {
+        cpId = this.value;
+        if (!cpId) { cpDiscount = 0; $('#cpCouponInfo').textContent = '쿠폰을 고르면 할인이 반영됩니다.'; return; }
+        guard(api('coupon_validate', { owner_id: ownerId, coupon_id: cpId })).then(function (r) {
+          cpDiscount = r.할인;
+          $('#cpCouponInfo').innerHTML = '쿠폰 할인 <b>-' + money(r.할인) + '원</b> → 결제 예정 <b>' + money(r.최종) + '원</b>';
+        });
+      };
+    }).catch(function () { });
     $('#cpMethod').onchange = function () { $('#cpTicketWrap').style.display = this.value === '회차권' ? '' : 'none'; };
     $('#cpX').onclick = closeModal;
     $('#cpPay').onclick = function () {
       guard(api('cart_pay', { owner_id: ownerId, method: $('#cpMethod').value, ticket: $('#cpTicket') ? $('#cpTicket').value : '',
-        receipt_no: $('#cpReceipt').value })).then(function (r) {
+        receipt_no: $('#cpReceipt').value, coupon_id: cpId || '' })).then(function (r) {
         closeModal(); payReceiptModal(r); viewCart();
       });
     };
@@ -4639,7 +4659,9 @@ function payReceiptModal(r) {
     '<div class="pay-lines">' + r.items.map(function (l) {
       return '<div class="cart-line"><b>' + esc(l.항목명) + '</b><span class="spacer"></span>' + money(l.금액) + '원</div>';
     }).join('') + '</div>' +
+    (typeof payItemsHtml === 'function' ? payItemsHtml(r.items) : '') +
     '<div class="pay-sum"><div>정가 ' + money(r.정가합계) + '원</div><div>할인 ' + money(r.할인액) + '원</div>' +
+    (r.쿠폰 ? '<div class="muted">쿠폰 ' + esc(r.쿠폰.명칭) + ' (-' + money(r.쿠폰.할인) + '원)</div>' : '') +
     '<div class="big">최종 ' + money(r.최종결제액) + '원</div></div>' +
     (r.재고차감 && r.재고차감.length ? '<div class="muted">재고 차감: ' + r.재고차감.map(function (x) { return esc(x.품목명) + ' ' + x.수량; }).join(', ') + '</div>' : '') +
     '<div class="foot"><button class="btn" id="rcClose">닫기</button><a class="btn primary" href="#/pay/' + esc(r.pay_id) + '">영수증 보기</a></div>');
@@ -5766,3 +5788,2684 @@ function pdNoticeHtml(d) {
   }
   if (newest) PD.lastNotice = newest.알림_id;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ===== v1.6.1 BEGIN ===== */
+/* ============================================================
+ * v1.6.1 프론트 (A) — 정식 브랜딩 · iOS PWA · 기능 설명서 · 알림센터 · 채팅
+ * ============================================================ */
+
+var V161 = {
+  brand: { staff: '펫코워크', staffEn: 'PETKO WORK', guardian: '펫코노트', guardianEn: 'PETKO NOTE', exec: '펫코포탈', execEn: 'PETKO PORTAL' },
+  bellTimer: null,
+  chatTimer: null,
+  lastNotif: 0
+};
+
+function v161AppKind(hash) {
+  hash = hash || location.hash || '';
+  if (hash.indexOf('#/guardian') === 0 || hash.indexOf('#/consent') === 0 || hash.indexOf('#/pay') === 0 || hash.indexOf('#/quote') === 0) return 'guardian';
+  if (hash.indexOf('#/exec') === 0 || hash.indexOf('#/ceo') === 0) return 'exec';
+  return 'staff';
+}
+
+function v161ApplyBrand() {
+  var kind = v161AppKind();
+  var b = V161.brand[kind];
+  var title = b + ' (' + b2en(kind) + ')';
+  try { document.title = title; } catch (e) { }
+  var kr = document.querySelector('.brand-kr'), en = document.querySelector('.brand-en');
+  if (kr) kr.textContent = kind === 'guardian' ? '보호자 알림장' : (kind === 'exec' ? '경영 포탈' : '크루 업무');
+  if (en) en.textContent = b2en(kind);
+  try {
+    var m = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (m) m.setAttribute('content', b);
+  } catch (e2) { }
+  try { document.body.setAttribute('data-app', kind); } catch (e3) { }
+}
+function b2en(kind) { return kind === 'guardian' ? 'PETKO NOTE' : (kind === 'exec' ? 'PETKO PORTAL' : 'PETKO WORK'); }
+
+/** PWA — manifest·아이콘·전체화면 메타를 보장한다(index.html 에도 있지만 구버전 캐시 대비). */
+function v161EnsurePwa() {
+  try {
+    if (!document.querySelector('link[rel="manifest"]')) {
+      var l = document.createElement('link');
+      l.rel = 'manifest'; l.href = 'manifest.json';
+      document.head.appendChild(l);
+    }
+    if (!document.querySelector('link[rel="apple-touch-icon"]')) {
+      var a = document.createElement('link');
+      a.rel = 'apple-touch-icon'; a.href = 'icons/apple-touch-icon.png';
+      document.head.appendChild(a);
+    }
+    var metas = [
+      ['apple-mobile-web-app-capable', 'yes'],
+      ['mobile-web-app-capable', 'yes'],
+      ['apple-mobile-web-app-status-bar-style', 'black-translucent']
+    ];
+    for (var i = 0; i < metas.length; i++) {
+      if (document.querySelector('meta[name="' + metas[i][0] + '"]')) continue;
+      var m = document.createElement('meta');
+      m.setAttribute('name', metas[i][0]); m.setAttribute('content', metas[i][1]);
+      document.head.appendChild(m);
+    }
+  } catch (e) { }
+}
+
+/* ------------------------------ 알림센터 ------------------------------ */
+
+var V161_NOTIF_LABEL = { 픽드랍특이사항: '픽드랍', 근태반경외: '근태', 영상검수: '영상', 영상반려: '반려', 연차결재: '연차', 채팅: '채팅' };
+
+function v161BellInit() {
+  var right = document.querySelector('.hdr-right');
+  if (!right || document.querySelector('#btnBell')) return;
+  right.insertAdjacentHTML('afterbegin',
+    '<button class="hdr-bell" id="btnBell" aria-label="알림"><span class="bell-i">🔔</span>' +
+    '<span class="bell-badge" id="bellBadge" hidden>0</span></button>');
+  var b = document.querySelector('#btnBell');
+  if (b) b.onclick = v161NotifOpen;
+  v161BellRefresh();
+  if (V161.bellTimer) clearInterval(V161.bellTimer);
+  V161.bellTimer = setInterval(function () {
+    if (!state.token) return;
+    v161BellRefresh();
+  }, 60000);
+}
+
+function v161BellRefresh() {
+  if (!state.token) return;
+  api('notif_center', { limit: 1 }).then(function (d) {
+    if (!d) return;
+    var badge = document.querySelector('#bellBadge');
+    if (!badge) return;
+    var n = d.안읽음 || 0;
+    badge.textContent = n > 99 ? '99+' : String(n);
+    badge.hidden = n === 0;
+    if (d.안읽음 > V161.lastNotif && V161.lastNotif !== 0) toast('새 알림 ' + d.안읽음 + '건', 2600);
+    V161.lastNotif = d.안읽음;
+  }).catch(function () { });
+}
+
+function v161NotifOpen() {
+  api('notif_center', { limit: 40 }).then(function (d) {
+    var items = (d && d.items) || [];
+    var html = '<h3>알림센터 <span class="muted">' + (d.안읽음 || 0) + '건 안읽음</span></h3>' +
+      '<div class="row" style="gap:6px;margin-bottom:8px">' +
+      '<button class="btn sm" data-nf-filter="all">전체</button>' +
+      '<button class="btn sm" data-nf-filter="채팅">채팅</button>' +
+      '<button class="btn sm" data-nf-filter="영상검수">영상</button>' +
+      '<button class="btn sm" data-nf-filter="연차결재">연차</button>' +
+      '<span class="spacer"></span><button class="btn sm ghost" id="nfAll">모두 읽음</button></div>';
+    if (!items.length) html += '<div class="empty">새 알림이 없습니다.</div>';
+    else {
+      html += '<div class="nf-list">';
+      items.forEach(function (it) {
+        html += '<div class="nf-item' + (it.읽음 ? '' : ' unread') + '" data-nf-key="' + esc(it.key) + '" data-nf-link="' + esc(it.링크 || '') + '" data-nf-type="' + esc(it.유형) + '">' +
+          '<div class="nf-head"><span class="chip mini">' + esc(V161_NOTIF_LABEL[it.유형] || it.유형) + '</span>' +
+          '<b>' + esc(it.제목) + '</b><span class="spacer"></span><span class="muted">' + esc(String(it.시각 || '').substring(5, 16)) + '</span></div>' +
+          '<div class="muted">' + esc(it.본문 || '') + '</div></div>';
+      });
+      html += '</div>';
+    }
+    html += '<div class="foot"><button class="btn" id="nfX">닫기</button></div>';
+    modal(html);
+    var closer = document.querySelector('#nfX'); if (closer) closer.onclick = closeModal;
+    var all = document.querySelector('#nfAll');
+    if (all) all.onclick = function () {
+      guard(api('notif_read', { all: 1 })).then(function () { closeModal(); v161BellRefresh(); toast('모두 읽음 처리했습니다'); });
+    };
+    var filter = 'all';
+    function applyFilter() {
+      var nodes = document.querySelectorAll('.nf-item');
+      for (var i = 0; i < nodes.length; i++) {
+        var t = nodes[i].getAttribute('data-nf-type');
+        nodes[i].style.display = (filter === 'all' || t === filter) ? '' : 'none';
+      }
+    }
+    var fbtns = document.querySelectorAll('[data-nf-filter]');
+    for (var f = 0; f < fbtns.length; f++) {
+      fbtns[f].onclick = function () { filter = this.getAttribute('data-nf-filter'); applyFilter(); };
+    }
+    var rows = document.querySelectorAll('.nf-item');
+    for (var r = 0; r < rows.length; r++) {
+      rows[r].onclick = function () {
+        var key = this.getAttribute('data-nf-key'), link = this.getAttribute('data-nf-link');
+        guard(api('notif_read', { key: key })).then(function () { }).catch(function () { });
+        closeModal();
+        if (link) location.hash = link;
+        if (link.indexOf('#/chat') === 0) v161ChatStart();
+        v161BellRefresh();
+      };
+    }
+  }).catch(function (e) { toast(e.message || '알림을 불러오지 못했습니다'); });
+}
+
+/* ------------------------------ 채팅 ------------------------------ */
+
+var CHAT = { rooms: [], room: '', messages: [], data: null, timer: null, lastTs: '' };
+
+function v161ChatStart() {
+  v161ChatStop();
+  if ((location.hash || '').indexOf('#/chat') !== 0 || !state.token) return;
+  CHAT.timer = setInterval(function () {
+    if ((location.hash || '').indexOf('#/chat') !== 0) { v161ChatStop(); return; }
+    if (CHAT.room) v161ChatPoll();
+    else v161ChatRoomsLoad(true);
+  }, (CHAT.data && CHAT.data.폴링초 ? CHAT.data.폴링초 : 8) * 1000);
+}
+function v161ChatStop() { if (CHAT.timer) { clearInterval(CHAT.timer); CHAT.timer = null; } }
+
+function viewChat() {
+  var q = (location.hash.split('?')[1] || '');
+  if (q.indexOf('room=') >= 0) CHAT.room = q.replace(/.*room=([^&]+).*/, '$1');
+  var v = $('#view');
+  v.innerHTML = pageHead('채팅', '사내 전체 · 팀방 · 직원 DM · 보호자 상담방',
+    '<button class="btn sm primary" id="chatNew">+ 새 대화</button>' +
+    '<a class="btn sm" href="#/manual#manual-chat">사용법</a>') +
+    '<div class="chat-wrap"><div class="chat-rooms" id="chatRooms"></div>' +
+    '<div class="chat-thread" id="chatThread"><div class="empty">왼쪽에서 대화방을 선택하세요.</div></div></div>';
+  var nw = $('#chatNew');
+  if (nw) nw.onclick = v161ChatNewModal;
+  v161ChatRoomsLoad(false);
+  if (CHAT.room) v161ChatOpenRoom(CHAT.room);
+  v161ChatStart();
+}
+
+function v161ChatRoomsLoad(quiet) {
+  api('chat_rooms', {}).then(function (d) {
+    if (!d) return;
+    CHAT.rooms = d.rooms || []; CHAT.data = d;
+    var box = document.querySelector('#chatRooms');
+    if (!box) return;
+    var html = '';
+    (d.rooms || []).forEach(function (r) {
+      html += '<div class="chat-room' + (r.room_id === CHAT.room ? ' on' : '') + '" data-room="' + esc(r.room_id) + '">' +
+        '<div class="cr-av">' + esc(r.유형 === '보호자상담방' ? '🐾' : r.유형 === '사내전체' ? '📢' : r.유형 === '팀방' ? '👥' : '💬') + '</div>' +
+        '<div class="cr-main"><div class="cr-top"><b>' + esc(r.이름) + '</b>' + (r.안읽음 ? '<span class="cr-badge">' + r.안읽음 + '</span>' : '') + '</div>' +
+        '<div class="cr-last">' + esc(r.최근메시지 || '대화를 시작해 보세요') + '</div></div></div>';
+    });
+    if (!html) html = '<div class="empty">대화방이 없습니다.</div>';
+    box.innerHTML = html;
+    var nodes = document.querySelectorAll('[data-room]');
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].onclick = function () { CHAT.room = this.getAttribute('data-room'); v161ChatOpenRoom(CHAT.room); v161ChatRoomsLoad(true); };
+    }
+  }).catch(function () { });
+}
+
+function v161ChatOpenRoom(roomId) {
+  CHAT.room = roomId; CHAT.lastTs = '';
+  api('chat_messages', { room_id: roomId, mark: 1 }).then(function (d) {
+    if (!d) return;
+    CHAT.messages = d.messages || [];
+    CHAT.lastTs = CHAT.messages.length ? CHAT.messages[CHAT.messages.length - 1].시각 : '';
+    v161ChatRender(d);
+    v161BellRefresh();
+  }).catch(function (e) { toast(e.message || '대화를 불러오지 못했습니다'); });
+}
+
+function v161ChatPoll() {
+  if (!CHAT.room) return;
+  api('chat_messages', { room_id: CHAT.room, after: CHAT.lastTs, mark: 1 }).then(function (d) {
+    if (!d || !d.messages || !d.messages.length) return;
+    for (var i = 0; i < d.messages.length; i++) CHAT.messages.push(d.messages[i]);
+    CHAT.lastTs = d.messages[d.messages.length - 1].시각;
+    var box = document.querySelector('#chatMsgs');
+    if (!box) { v161ChatRender(d); return; }
+    var near = v161ChatNearBottom();
+    for (var j = 0; j < d.messages.length; j++) box.insertAdjacentHTML('beforeend', v161MsgHtml(d.messages[j]));
+    if (near) v161ChatScrollEnd();
+  }).catch(function () { });
+}
+
+function v161ChatNearBottom() {
+  try { return (window.innerHeight + window.scrollY) >= document.body.scrollHeight - 160; } catch (e) { return true; }
+}
+function v161ChatScrollEnd() {
+  try { window.scrollTo(0, document.body.scrollHeight); } catch (e) { }
+}
+
+function v161MsgHtml(m) {
+  var mine = m.내가보냄 ? ' mine' : '';
+  var who = m.보낸이유형 === 'guardian' ? '👤 ' : '';
+  var html = '<div class="chat-msg' + mine + '">' +
+    '<div class="cm-who">' + esc(who + (m.보낸이 || '')) + '<span class="muted"> ' + esc(String(m.시각 || '').substring(5, 16)) + '</span></div>';
+  if (m.카드) html += v161CardHtml(m.카드);
+  if (m.본문) html += '<div class="cm-bubble">' + esc(m.본문) + '</div>';
+  html += '</div>';
+  return html;
+}
+
+function v161CardHtml(c) {
+  if (!c) return '';
+  var img = c.image ? '<img src="' + esc(c.image) + '" alt="" class="cmc-img">' : '';
+  var price = c.price ? '<b>' + money(c.price) + '원</b>' : '';
+  var btn = c.url ? '<a class="btn sm primary" href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.button || '열기') + '</a>' : '';
+  return '<div class="chat-card">' + img +
+    '<div class="cmc-body"><div class="muted">' + esc(c.kind || '카드') + '</div><b>' + esc(c.title || '') + '</b>' +
+    (c.body ? '<div class="muted">' + esc(c.body) + '</div>' : '') +
+    '<div class="row" style="margin-top:6px">' + price + '<span class="spacer"></span>' + btn + '</div></div></div>';
+}
+
+function v161ChatRender(d) {
+  var box = document.querySelector('#chatThread');
+  if (!box) return;
+  var room = null;
+  for (var i = 0; i < CHAT.rooms.length; i++) if (CHAT.rooms[i].room_id === CHAT.room) room = CHAT.rooms[i];
+  var html = '<div class="ct-head"><b>' + esc((room && room.이름) || d.이름 || '대화') + '</b>' +
+    '<span class="muted">' + esc((room && room.유형) || '') + '</span><span class="spacer"></span>' +
+    '<button class="btn sm" id="chatCard">🛍 카드 보내기</button></div>' +
+    '<div class="chat-msgs" id="chatMsgs">';
+  for (var m = 0; m < CHAT.messages.length; m++) html += v161MsgHtml(CHAT.messages[m]);
+  if (!CHAT.messages.length) html += '<div class="empty">첫 메시지를 보내 보세요.</div>';
+  html += '</div><div class="chat-in"><textarea id="chatBody" rows="2" placeholder="메시지를 입력하세요 (Enter 전송)"></textarea>' +
+    '<button class="btn primary" id="chatSend">전송</button></div>';
+  box.innerHTML = html;
+  var send = document.querySelector('#chatSend');
+  if (send) send.onclick = v161ChatSend;
+  var ta = document.querySelector('#chatBody');
+  if (ta) ta.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); v161ChatSend(); } };
+  var card = document.querySelector('#chatCard');
+  if (card) card.onclick = v161ChatCardModal;
+  v161ChatScrollEnd();
+}
+
+function v161ChatSend() {
+  var ta = document.querySelector('#chatBody');
+  if (!ta) return;
+  var body = ta.value.trim();
+  if (!body) return;
+  ta.value = '';
+  guard(api('chat_send', { room_id: CHAT.room, 본문: body })).then(function () {
+    v161ChatPoll();
+    v161ChatRoomsLoad(true);
+  });
+}
+
+function v161ChatNewModal() {
+  guard(api('dogs', {})).then(function (d) {
+    var dogs = (d && (d.dogs || d.items)) || [];
+    var html = '<h3>새 대화</h3><div class="muted">보호자 상담방은 보호자를 고르면 열립니다.</div>' +
+      '<label class="f"><span class="l">보호자 아이</span><select id="cnDog">' +
+      dogs.map(function (x) { return '<option value="' + esc(x.dog_id || x.id) + '">' + esc(x.이름 || x.dog_id) + '</option>'; }).join('') +
+      '</select></label><div class="foot"><button class="btn" id="cnX">닫기</button><button class="btn primary" id="cnGo">상담방 열기</button></div>';
+    modal(html);
+    var x = document.querySelector('#cnX'); if (x) x.onclick = closeModal;
+    var go = document.querySelector('#cnGo');
+    if (go) go.onclick = function () {
+      guard(api('chat_open', { kind: 'GUARDIAN', dog_id: document.querySelector('#cnDog').value })).then(function (r) {
+        closeModal(); CHAT.room = r.room_id; viewChat();
+      });
+    };
+  });
+}
+
+function v161ChatCardModal() {
+  api('pb_list', {}).then(function (d) {
+    var items = (d && d.items) || [];
+    var html = '<h3>카드 보내기</h3><div class="muted">추천 상품·동의서·리포트·결제 링크를 카드로 보냅니다.</div>' +
+      '<label class="f"><span class="l">상품</span><select id="ccSku"><option value="">(상품 선택)</option>' +
+      items.map(function (x) { return '<option value="' + esc(x.sku) + '">' + esc(x.품목명) + ' · ' + money(x.판매가) + '원</option>'; }).join('') +
+      '</select></label>' +
+      '<label class="f"><span class="l">제목</span><input id="ccTitle" type="text" placeholder="예: 겨울 보습 추천"></label>' +
+      '<label class="f"><span class="l">링크(선택)</span><input id="ccUrl" type="text" placeholder="https://... 또는 #/cart"></label>' +
+      '<div class="foot"><button class="btn" id="ccX">닫기</button><button class="btn primary" id="ccGo">보내기</button></div>';
+    modal(html);
+    var x = document.querySelector('#ccX'); if (x) x.onclick = closeModal;
+    var go = document.querySelector('#ccGo');
+    if (go) go.onclick = function () {
+      var sku = document.querySelector('#ccSku').value;
+      var pick = null;
+      for (var i = 0; i < items.length; i++) if (items[i].sku === sku) pick = items[i];
+      var card = {
+        kind: pick ? pick.구분 : '안내',
+        title: document.querySelector('#ccTitle').value || (pick ? pick.품목명 : '안내'),
+        body: pick ? (pick.추천문구 || pick.협업브랜드 || '') : '',
+        price: pick ? pick.판매가 : 0,
+        image: pick ? pick.이미지URL : '',
+        url: document.querySelector('#ccUrl').value || (pick && pick.외부링크) || '',
+        button: pick && pick.외부링크 ? '콜라보 보기' : '열기'
+      };
+      guard(api('chat_send', { room_id: CHAT.room, 본문: '', 카드: card })).then(function () {
+        closeModal(); v161ChatPoll();
+      });
+    };
+  });
+}
+
+/* ------------------------------ 기능 설명서(#/manual) ------------------------------ */
+
+var V161_MANUAL = [
+  { id: 'manual-exec', title: '경영총괄 · 펫코포탈', icon: '📊', link: '#/exec',
+    desc: '오늘 매출·등원·픽드랍·미결제·특이사항·영상 검수·연차를 한 화면에서 보는 경영 요약입니다.',
+    why: '현장은 화면을 여러 번 오갈 시간이 없습니다. 의사결정에 필요한 숫자만 먼저 보여 주고, 누르면 해당 화면으로 바로 들어가게 설계했습니다.',
+    use: ['상단 KPI에서 오늘 등원·매출·미결제·픽드랍 진행을 확인합니다.', '특이사항·검수 대기 카드에서 바로 처리 화면으로 이동합니다.', '브리핑 문장은 07:30 자동 생성분과 같은 기준입니다.'] },
+  { id: 'manual-board', title: '타임라인 · 집중훈련/교대휴게', icon: '◧', link: '#/board',
+    desc: '아이별 하루 흐름과 선생님 근무를 시간축으로 보여 주고, 집중훈련과 교대 휴게·영상검토/발송 슬롯을 구분해 배정합니다.',
+    why: '촬영은 집중훈련 때 몰아서 하고, 편집·승인 요청은 휴게·검토 시간에 하도록 분리하면 촬영 품질과 발송 속도가 함께 올라갑니다.',
+    use: ['타임라인에서 아이를 누르면 그 날 블록이 보입니다.', '집중훈련 블록은 촬영만 누적되고, 검토발송 블록에서 편집·코멘트·승인 요청을 합니다.', '겹치는 시간은 저장 시 경고합니다.'] },
+  { id: 'manual-capture', title: '인앱 촬영 · 임시보관 · 편집', icon: '📹', link: '#/capture',
+    desc: '앱 안에서 아이를 고르고 원터치로 촬영하면 자동 음소거·크롭·밝기 보정 후 기기(IndexedDB)에 임시 보관됩니다. 휴게 시간에 구간 자르기·음소거·크롭·밝기를 다시 만지고 선생님 말풍선을 붙여 승인 요청합니다.',
+    why: '촬영과 편집을 한 자리에서 끝내면 파일을 옮기다 잃어버리는 일이 없고, 상사 승인 전 초안은 서버에 올리지 않아 개인정보 노출 위험이 줄어듭니다.',
+    use: ['#/capture에서 개체·슬롯을 고르고 [촬영 시작]을 누릅니다.', '초안은 임시보관함에 남고, 앱을 닫아도 기기에 유지됩니다.', '[편집]에서 구간·음소거·크롭·밝기를 조정하고 한마디를 적은 뒤 [승인 요청]을 누릅니다.'] },
+  { id: 'manual-media', title: '4슬롯 · 포토제닉', icon: '▤', link: '#/media/board',
+    desc: '영상 1·2, 훈련, 식사 등 4슬롯 촬영 상황과 승인 상태를 한눈에 봅니다. ⭐ 포토제닉은 SNS 동의가 확인된 아이만 지정할 수 있습니다.',
+    why: '슬롯을 비워 두면 보호자 알림장이 빕니다. 촬영·승인·발송 상태를 같은 판에서 보여 주어 누가 무엇을 해야 하는지 즉시 보이게 했습니다.',
+    use: ['슬롯 셀을 눌러 촬영·승인·발송 상태를 확인합니다.', '팀장은 영상 승인함에서 반려 사유를 남길 수 있습니다.', '포토제닉 지정은 동의 미확인 아이에게는 막힙니다.'] },
+  { id: 'manual-pickdrop', title: '픽드랍 라이브맵 · 자체 내비', icon: '🚐', link: '#/pickdrop',
+    desc: '1·2호차 위치를 실시간으로 보고, 실제 도로 경로를 따라가는 앱 내 내비게이션과 카카오내비·티맵 길안내를 함께 씁니다.',
+    why: '기사가 다른 앱을 오가면 도착이 늦어집니다. 앱 안에서 다음 목적지·남은 거리·회전 안내를 주고, 익숙한 내비는 한 번에 넘길 수 있게 했습니다.',
+    use: ['운행자가 [운행 시작]을 누르면 위치 전송이 시작됩니다(퇴근·운행 종료 시 자동 중단).', '지도에서 🚗 1호차·2호차를 누르면 담당자와 다음 목적지가 보입니다.', '[카카오내비]·[티맵] 버튼으로 목적지를 그대로 넘깁니다.'] },
+  { id: 'manual-att', title: 'GPS 30m 출퇴근 위젯', icon: '📍', link: '#/attendance',
+    desc: '센터(서울 강남구 언주로 627) 반경 30m 안에서 출근·퇴근을 원터치로 기록합니다. 로그인 상태면 어느 화면에서든 위젯 바가 떠 있습니다.',
+    why: '태블릿을 들고 다니지 않아도 되게, 그리고 대리 출퇴근을 막기 위해 위치를 함께 남깁니다. 반경 밖은 사유를 남기고 팀장에게 알립니다.',
+    use: ['상단 위젯 바에서 [출근 체크]를 누릅니다.', '반경 밖이면 사유(외근·픽업 등)를 입력합니다.', '#/attendance에서 오늘 기록과 거리(m)·정상/지각/반경외를 확인합니다.'] },
+  { id: 'manual-salon', title: '펫살롱', icon: '✂️', link: '#/salon',
+    desc: '미용 예약·요금·동의서·Before/After 기록을 관리합니다.',
+    why: '전화 예약을 종이에 적으면 중복·누락이 생깁니다. 예약과 동의서를 같은 흐름에 묶어 고객에게 링크로 보낼 수 있게 했습니다.',
+    use: ['날짜별 예약을 확인하고 빈 시간에 예약을 넣습니다.', '동의서 링크를 보내고 서명 여부를 확인합니다.', 'Before/After 사진과 컨디션을 기록하면 보호자 알림장에 표시됩니다.'] },
+  { id: 'manual-body', title: '멍바디 건강체크', icon: '🐾', link: '#/bodycheck',
+    desc: '체중·체온·심박·호흡·CRT를 기록하고 판정과 메모를 남깁니다.',
+    why: '작은 변화가 큰 신호입니다. 매일 같은 항목을 같은 순서로 남겨 비교할 수 있게 하고, 특이사항은 보호자 알림과 PB 추천에 함께 씁니다.',
+    use: ['오늘 대상 아이 목록에서 체크합니다.', '판정·메모를 남기면 추천 상품 매칭에 반영됩니다.', '이상 시 이슈 체크로 팀장에게 알립니다.'] },
+  { id: 'manual-cart', title: '장바구니 · 재고 · PB/콜라보 추천', icon: '🛍', link: '#/cart',
+    desc: '서비스·용품을 담아 통합 결제하고, 견종·나이·멍바디 이슈·오늘 날씨에 맞는 PB·온라인 콜라보 상품을 추천합니다.',
+    why: '보호자는 “우리 아이에게 맞는 것”을 원합니다. 상품 등록 시 추천 조건을 걸어 두면 앱이 오늘 날씨까지 반영해 자동으로 골라 줍니다.',
+    use: ['#/master 상품 마스터에서 구분·협업 브랜드·추천 조건을 입력합니다.', '펫코노트·펫코워크에서 추천 카드를 눌러 장바구니에 담습니다.', '콜라보 상품은 외부 결제 링크로 바로 이동합니다.'] },
+  { id: 'manual-voucher', title: '바우처(회차권) · 인앱 쿠폰', icon: '🎟', link: '#/voucher',
+    desc: '개체별 서비스 횟수(총·사용·잔여·만료)를 관리하고, 쿠폰을 발행해 펫코노트 쿠폰함과 통합결제에 바로 연결합니다.',
+    why: '회차권은 종이·메모로 관리하면 분실과 분쟁이 생깁니다. 잔여가 2회 이하면 미리 알리고, 결제 때 쿠폰을 한 번에 적용해 혜택이 새지 않게 했습니다.',
+    use: ['#/voucher에서 아이·서비스를 골라 바우처를 발행하거나 [바우처 차감]을 누릅니다.', '잔여 2회 이하 배지가 뜨면 [재결제 담기]로 장바구니에 회차권을 담습니다.', '#/coupon에서 쿠폰을 발행하면 대상 보호자의 펫코노트 쿠폰함에 즉시 뜹니다. 통합결제 화면에서 쿠폰을 골라 적용합니다.'] },
+  { id: 'manual-kakao', title: '카톡 대화내역 가져오기', icon: '💬', link: '#/owners',
+    desc: '카카오톡 [대화 내보내기] .txt를 올리면 대화상대를 보호자와 자동 매칭하고, 날짜·발신자·메시지·사진/파일/링크 이력을 소통 기록으로 저장합니다.',
+    why: '상담이 카톡에만 남으면 담당자가 바뀔 때 맥락이 끊깁니다. 보호자·개체에 붙여 크루 누구나 이어서 응대하게 했습니다.',
+    use: ['#/owners/{id} 또는 #/dogs/{id}에서 [💬 카톡 대화내역(.txt) 가져오기]를 누릅니다.', '.txt 파일을 올리거나 내용을 붙여넣고 [미리보기]로 건수·대화상대·발송 정보를 확인합니다.', '자동 매칭이 안 되면 보호자를 직접 고른 뒤 [저장]합니다. 같은 메시지는 중복 저장되지 않습니다.'] },
+  { id: 'manual-chat', title: '알림 · 사내/보호자 채팅', icon: '💬', link: '#/chat',
+    desc: '상단 🔔 알림센터에서 픽드랍 특이사항·영상 검수/반려·연차·반경외 출퇴근·새 채팅을 모아 보고, #/chat에서 사내방과 보호자 상담방을 함께 응대합니다.',
+    why: '알림이 메일·메신저로 흩어지면 놓칩니다. 앱 안에 모으고, 보호자에게는 추천 상품·동의서·리포트·결제 링크를 카드로 보낼 수 있게 했습니다.',
+    use: ['🔔을 누르면 유형별로 필터해 확인하고 바로 이동합니다.', '채팅방에서 [카드 보내기]로 상품·링크 카드를 전송합니다.', '보호자는 펫코노트에서 실시간으로 답장합니다.'] },
+  { id: 'manual-hr', title: '인사 · 연차 · 평가 · 퇴직금', icon: '👥', link: '#/org',
+    desc: '조직도, 연차 신청·대체자 수락, 인사평가, 퇴직원과 퇴직금 정산을 관리합니다.',
+    why: '규정과 실제 근무표가 어긋나면 분쟁이 생깁니다. 최신 규정집을 기준으로 계산하고, 모든 변경을 수정로그에 남깁니다.',
+    use: ['연차는 신청 → 대체자 수락 → 팀장 확인 순서로 진행됩니다.', '평가는 회차를 열고 자기/상호/회사 평가를 입력합니다.', '퇴직원 제출 시 중간정산 여부를 확인합니다.'] },
+  { id: 'manual-master', title: '마스터 · 시트/엑셀 연동', icon: '🗂', link: '#/master',
+    desc: '직원·개체·보호자·상품·가격·설정을 앱과 구글 시트 양쪽에서 고칩니다. [시트 즉시 동기화]와 UTF-8 BOM CSV 내려받기/올리기를 지원합니다.',
+    why: '현장은 시트로, 경영은 앱으로 입력합니다. 앞자리 0(비밀번호·전화번호)과 날짜가 엑셀에서 깨지지 않도록 텍스트로 고정해 왕복시킵니다.',
+    use: ['[시트 즉시 동기화]를 누르면 앱 캐시가 즉시 비워집니다.', '[CSV 내려받기]로 엑셀 양식을 받아 채웁니다.', '[CSV 올리기]로 한 번에 최대 500행을 반영합니다.'] },
+  { id: 'manual-note', title: '펫코노트 · iOS PWA', icon: '📱', link: '#/guardian',
+    desc: '보호자는 토큰 링크로 펫코노트를 열어 타임라인·멍바디·미용·결제·채팅을 봅니다. 홈 화면에 추가하면 전체화면 앱처럼 동작합니다.',
+    why: '앱 설치를 요구하면 보호자가 떠납니다. 링크 하나로 열리고, 아이폰에서는 홈 화면 추가만으로 앱과 같은 경험을 주게 했습니다.',
+    use: ['보호자에게 #/guardian/{토큰} 링크를 보냅니다.', '아이폰 사파리 [공유] → [홈 화면에 추가]를 안내합니다.', '앱 안 [📘 이용 가이드]에서 고객용 사용법을 확인합니다.'] }
+];
+
+var V161_CHANGELOG = [
+  { v: '1.6.1', date: '2026-12-09', items: ['알림센터·사내/보호자 채팅', 'GPS 30m 출퇴근 위젯', 'PB·온라인 콜라보 추천과 펫코노트 스토어', '픽드랍 운행자 위치·자체 내비', '인앱 촬영·임시보관·편집', '집중훈련/교대휴게·검토 슬롯', '마스터 시트 동기화·CSV 양방향', '펫코워크/펫코포탈/펫코노트 브랜딩·iOS PWA', '기능 설명서·고객용 이용 가이드'] },
+  { v: '1.6.0', date: '2026-12-09', items: ['픽드랍 라이브맵', '1·2회차 최단거리/최단시간 배당', '완료·지연·특이사항 팀장 알림', '익일 등원예정견 배당'] },
+  { v: '1.5.1', date: '2026-12-09', items: ['CacheService 교차 캐시·batchGet', 'SWR 즉시 표시', '경영총괄 캐시'] },
+  { v: '1.5.0', date: '2026-12-08', items: ['펫살롱·장바구니·통합결제·재고', '마스터 설계·보호자 뷰'] }
+];
+
+function v161Version() {
+  return (typeof window !== 'undefined' && window.PETKO_VERSION) ? window.PETKO_VERSION : '1.6.1';
+}
+
+function viewManual() {
+  var v = $('#view');
+  var html = pageHead('📘 기능 설명서', '펫코워크 · 펫코포탈 사용법 — 항목을 누르면 해당 설명으로 이동합니다',
+    '<span class="chip ver-badge">v' + esc(v161Version()) + '</span>' +
+    '<a class="btn sm" href="#/board">오늘 화면</a>');
+  html += '<div class="manual-wrap"><nav class="manual-toc" id="manualToc"><div class="mt-title">목차</div>';
+  V161_MANUAL.forEach(function (m, i) {
+    html += '<a href="#/manual" data-mt="' + esc(m.id) + '"><span class="mt-n">' + (i + 1) + '</span>' + esc(m.title) + '</a>';
+  });
+  html += '<a href="#/manual" data-mt="manual-changelog"><span class="mt-n">★</span>버전 · 변경이력</a>';
+  html += '</nav><div class="manual-body">';
+  V161_MANUAL.forEach(function (m, i) {
+    html += '<section class="card manual-sec" id="' + esc(m.id) + '">' +
+      '<div class="ms-head"><span class="ms-icon">' + esc(m.icon) + '</span><div><h2>' + (i + 1) + '. ' + esc(m.title) + '</h2>' +
+      '<div class="muted">' + esc(m.desc) + '</div></div><span class="spacer"></span>' +
+      '<a class="btn sm primary" href="' + esc(m.link) + '">바로가기</a></div>' +
+      '<div class="ms-grid"><div class="ms-box"><div class="ms-lb">설명</div><div>' + esc(m.desc) + '</div></div>' +
+      '<div class="ms-box"><div class="ms-lb">설계 의도</div><div>' + esc(m.why) + '</div></div>' +
+      '<div class="ms-box"><div class="ms-lb">사용법</div><ol>' + m.use.map(function (u) { return '<li>' + esc(u) + '</li>'; }).join('') + '</ol></div></div>' +
+      '</section>';
+  });
+  html += '<section class="card manual-sec" id="manual-changelog"><div class="ms-head"><span class="ms-icon">🏷</span><div><h2>버전 · 변경이력</h2>' +
+    '<div class="muted">이 설명서는 앱 버전(PETKO_VERSION)과 함께 갱신됩니다. 현재 <b>v' + esc(v161Version()) + '</b></div></div>' +
+    '<span class="spacer"></span><span class="chip ver-badge">v' + esc(v161Version()) + '</span></div>';
+  V161_CHANGELOG.forEach(function (c) {
+    html += '<div class="chg-row' + (c.v === v161Version() ? ' on' : '') + '"><div class="chg-v">v' + esc(c.v) + '</div>' +
+      '<div class="muted">' + esc(c.date) + '</div><div class="chg-i">' + c.items.map(function (x) { return '<span class="chip mini">' + esc(x) + '</span>'; }).join(' ') + '</div></div>';
+  });
+  html += '</section></div></div>';
+  v.innerHTML = html;
+  var links = document.querySelectorAll('[data-mt]');
+  for (var i = 0; i < links.length; i++) {
+    links[i].onclick = function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      var id = this.getAttribute('data-mt');
+      var el = document.getElementById(id);
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var acts = document.querySelectorAll('[data-mt]');
+      for (var k = 0; k < acts.length; k++) acts[k].classList.remove('on');
+      this.classList.add('on');
+      return false;
+    };
+  }
+  var hash = (location.hash || '').split('#').slice(2).join('#');
+  if (hash) {
+    var t = document.getElementById(hash);
+    if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' });
+  }
+}
+
+/* 라우터 · 사이드 메뉴 연결 */
+routes.push([/^#\/manual\/?$/, viewManual, 'manual']);
+routes.push([/^#\/chat\/?(?:\?[^]*)?$/, viewChat, 'chat']);
+(function () {
+  var side = document.querySelector('#side');
+  if (!side) return;
+  var groups = side.querySelectorAll('.side-group');
+  if (!groups.length) return;
+  /* '오늘' 그룹 맨 앞에 채팅, '인사·경영' 뒤에 설명서 */
+  groups[0].insertAdjacentHTML('afterbegin', '<a href="#/chat" data-nav="chat">💬 채팅</a>');
+  var last = groups[groups.length - 1];
+  last.insertAdjacentHTML('beforeend', '<a href="#/manual" data-nav="manual">📘 기능 설명서</a>');
+})();
+
+document.addEventListener('DOMContentLoaded', function () {
+  v161EnsurePwa();
+  v161ApplyBrand();
+  v161BellInit();
+  v161AttInit();
+});
+window.addEventListener('hashchange', function () {
+  v161ApplyBrand();
+  v161AttOnRoute();
+});
+
+/* ============================================================
+ * v1.6.1 프론트 (B) — 펫코노트(보호자): 이용 가이드 · 채팅 · PB 추천
+ * ============================================================ */
+
+var GNOTE = { tok: '', timer: null, lastTs: '', data: null, weather: null };
+
+function v161GuardianView(tok) {
+  GNOTE.tok = tok;
+  $('#hdr').hidden = true; $('#side').hidden = true; $('#tabs').hidden = true;
+  var v = $('#view');
+  v.innerHTML = '<div class="empty">펫코노트 불러오는 중…</div>';
+  api('guardian', { g: tok }).then(function (d) {
+    GNOTE.data = d;
+    v.innerHTML = '<div class="guardian gnote">' +
+      '<div class="g-head"><div class="g-mark">PETKO NOTE</div><div class="g-sub">' + esc(d.회사.이름) + ' · 보호자 알림장</div>' +
+      '<div class="g-who">' + esc(d.보호자.이름) + ' 보호자님</div>' +
+      '<div class="g-actions"><button class="btn sm" id="gGuide">📘 이용 가이드</button>' +
+      '<button class="btn sm ghost" id="gInstall">📱 홈 화면에 추가</button>' +
+      '<span class="chip ver-badge">v' + esc(v161Version()) + '</span></div></div>' +
+      '<div class="gn-tabs" id="gnTabs"><button class="on" data-gtab="note">📋 알림장</button>' +
+      '<button data-gtab="store">🛍️ 스토어</button>' +
+      '<button data-gtab="chat">💬 상담 채팅</button></div>' +
+      '<div id="gTabNote">' + guardianHtml(d, true) +
+      '<div class="card" id="gBenefit"><div class="card-t"><span class="dot"></span>바우처 · 쿠폰 혜택' +
+      '<span class="spacer"></span><span class="muted" id="gBenefitSum"></span></div>' +
+      '<div id="gBenefitBody" class="muted">불러오는 중…</div></div>' +
+      '<div class="card" id="gPays"><div class="card-t"><span class="dot"></span>결제 내역 (항목별)' +
+      '<span class="spacer"></span><span class="muted" id="gPaysSum"></span></div>' +
+      '<div id="gPaysBody" class="muted">불러오는 중…</div></div>' +
+      '</div>' +
+      '<div id="gTabStore" hidden>' +
+        '<div class="card" id="gPbBox"><div class="card-t"><span class="dot"></span>오늘 우리 아이 맞춤 추천' +
+        '<span class="spacer"></span><span class="muted" id="gWxText"></span></div><div id="gPbList" class="muted">날씨와 아이 상태를 확인하는 중…</div></div>' +
+        '<div class="card"><div class="card-t"><span class="dot"></span>스토어 전체 상품<span class="spacer"></span><span class="muted" id="gStoreCount"></span></div>' +
+        '<div class="row" id="gStoreCats" style="gap:6px;margin-bottom:8px"></div>' +
+        '<div id="gStoreList" class="gstore-list"><div class="empty">상품을 불러오는 중…</div></div></div>' +
+      '</div>' +
+      '<div class="card" id="gChatBox" hidden><div class="card-t"><span class="dot"></span>선생님과 상담 채팅' +
+      '<span class="spacer"></span><span class="muted" id="gChatState">연결 중…</span></div>' +
+      '<div class="chat-msgs gchat" id="gChatMsgs"></div>' +
+      '<div class="chat-in"><textarea id="gChatBody" rows="2" placeholder="궁금한 점을 남겨 주세요"></textarea>' +
+      '<button class="btn primary" id="gChatSend">보내기</button></div></div>' +
+      '<div class="muted" style="text-align:center;padding:10px">' + esc(d.안내) + '</div></div>';
+    var gb = document.querySelector('#gGuide'); if (gb) gb.onclick = v161GuideOpen;
+    var gi = document.querySelector('#gInstall'); if (gi) gi.onclick = v161InstallGuide;
+    var tabs = document.querySelectorAll('[data-gtab]');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].onclick = function () { v161GuardianTab(this.getAttribute('data-gtab')); };
+    }
+    v161GuardianStore();
+    v161GuardianBenefits();
+    v161GuardianPays();
+    v161GuardianChat(true);
+    if (GNOTE.timer) clearInterval(GNOTE.timer);
+    GNOTE.timer = setInterval(function () {
+      if ((location.hash || '').indexOf('#/guardian') !== 0) { clearInterval(GNOTE.timer); GNOTE.timer = null; return; }
+      v161GuardianChat(false);
+    }, 8000);
+  }).catch(function (e) {
+    v.innerHTML = '<div class="card" style="max-width:520px;margin:40px auto"><div class="card-t"><span class="dot"></span>펫코노트</div>' +
+      '<div class="empty">' + esc(e.message) + '</div></div>';
+  });
+}
+
+function v161GuardianTab(key) {
+  var map = { note: '#gTabNote', store: '#gTabStore', chat: '#gChatBox' };
+  for (var k in map) {
+    if (!map.hasOwnProperty(k)) continue;
+    var el = document.querySelector(map[k]);
+    if (el) el.hidden = (k !== key);
+  }
+  var tabs = document.querySelectorAll('[data-gtab]');
+  for (var i = 0; i < tabs.length; i++) {
+    if (tabs[i].getAttribute('data-gtab') === key) tabs[i].classList.add('on'); else tabs[i].classList.remove('on');
+  }
+  if (key === 'store') v161GuardianPb();
+  if (key === 'chat') v161GuardianChat(false);
+}
+
+/* ---------------- 스토어 ---------------- */
+
+var GSTORE = { items: [], cat: '전체', data: null };
+
+function v161GuardianStore() {
+  api('gstore', { g: GNOTE.tok }).then(function (d) {
+    if (!d) return;
+    GSTORE.data = d; GSTORE.items = d.items || [];
+    var cnt = document.querySelector('#gStoreCount');
+    if (cnt) cnt.textContent = d.total + '개';
+    var cats = [['전체', GSTORE.items.length], ['간식', d.categories['간식'] || 0], ['케어', d.categories['케어'] || 0], ['용품', d.categories['용품'] || 0], ['콜라보', d.categories['콜라보'] || 0]];
+    var box = document.querySelector('#gStoreCats');
+    if (box) {
+      box.innerHTML = cats.map(function (c) { return '<button class="btn sm' + (GSTORE.cat === c[0] ? ' primary' : '') + '" data-gcat="' + esc(c[0]) + '">' + esc(c[0]) + ' ' + c[1] + '</button>'; }).join('');
+      var btns = document.querySelectorAll('[data-gcat]');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].onclick = function () { GSTORE.cat = this.getAttribute('data-gcat'); v161StorePaint(); v161GuardianStoreCats(); };
+      }
+    }
+    v161StorePaint();
+  }).catch(function (e) {
+    var box = document.querySelector('#gStoreList');
+    if (box) box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+  });
+}
+
+function v161GuardianStoreCats() {
+  var cats = [['전체', GSTORE.items.length], ['간식', 0], ['케어', 0], ['용품', 0], ['콜라보', 0]];
+  for (var i = 0; i < GSTORE.items.length; i++) {
+    var c = GSTORE.items[i].category;
+    for (var j = 0; j < cats.length; j++) if (cats[j][0] === c) cats[j][1]++;
+  }
+  var box = document.querySelector('#gStoreCats');
+  if (!box) return;
+  box.innerHTML = cats.map(function (c) { return '<button class="btn sm' + (GSTORE.cat === c[0] ? ' primary' : '') + '" data-gcat="' + esc(c[0]) + '">' + esc(c[0]) + ' ' + c[1] + '</button>'; }).join('');
+  var btns = document.querySelectorAll('[data-gcat]');
+  for (var k = 0; k < btns.length; k++) btns[k].onclick = function () { GSTORE.cat = this.getAttribute('data-gcat'); v161StorePaint(); v161GuardianStoreCats(); };
+}
+
+function v161StorePaint() {
+  var box = document.querySelector('#gStoreList');
+  if (!box) return;
+  var list = GSTORE.items.filter(function (x) { return GSTORE.cat === '전체' || x.category === GSTORE.cat; });
+  if (!list.length) { box.innerHTML = '<div class="empty">이 카테고리에 등록된 상품이 없습니다.</div>'; return; }
+  var html = '';
+  list.forEach(function (it) {
+    var discount = it.할인율 > 0 ? '<span class="pb-off">' + it.할인율 + '%</span>' : '';
+    var price = it.할인율 > 0 && it.정가 > it.판매가 ? '<s class="muted">' + money(it.정가) + '</s> <b>' + money(it.판매가) + '원</b>' : '<b>' + money(it.판매가) + '원</b>';
+    html += '<div class="pb-card store-card">' +
+      '<div class="pb-kind">' + esc(it.category) + (it.협업브랜드 ? ' · ' + esc(it.협업브랜드) : '') + discount + '</div>' +
+      (it.이미지URL ? '<img src="' + esc(it.이미지URL) + '" alt="">' : '') +
+      '<b>' + esc(it.품목명) + '</b><div class="muted">' + esc(it.규격 || '') + (it.현재고 !== null ? ' · 재고 ' + it.현재고 : '') + '</div>' +
+      '<div class="pb-price">' + price + '</div>' +
+      (it.배너 ? '<div class="pb-banner">' + esc(it.배너) + '</div>' : '') +
+      (it.추천문구 ? '<div class="muted">' + esc(it.추천문구) + '</div>' : '') +
+      '<div class="row" style="margin-top:6px">' +
+      (it.외부링크 ? '<a class="btn sm primary" data-glink="' + esc(it.sku) + '" href="' + esc(it.외부링크) + '" target="_blank" rel="noopener">콜라보 보기</a>' : '') +
+      '<button class="btn sm" data-gcart="' + esc(it.sku) + '">장바구니 담기</button></div></div>';
+  });
+  box.innerHTML = html;
+  var btns = document.querySelectorAll('#gStoreList [data-gcart]');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].onclick = function () { gstoreAdd(this.getAttribute('data-gcart'), '장바구니'); };
+  }
+  var links = document.querySelectorAll('#gStoreList [data-glink]');
+  for (var j = 0; j < links.length; j++) {
+    links[j].onclick = function () { gstoreAdd(this.getAttribute('data-glink'), '콜라보클릭'); };
+  }
+}
+
+function gstoreAdd(sku, type) {
+  var dogId = '';
+  if (GNOTE.data && GNOTE.data.개체 && GNOTE.data.개체.length) dogId = GNOTE.data.개체[0].dog_id;
+  api('gstore_act', { g: GNOTE.tok, sku: sku, dog_id: dogId, 유형: type }).catch(function () { });
+  if (type !== '장바구니') return;
+  guard(api('guardian_cart', { g: GNOTE.tok, sku: sku, dog_id: dogId })).then(function (r) {
+    toast(r.항목명 + '을(를) 담았습니다 · 선생님이 결제 링크를 보내드립니다');
+  });
+}
+
+/* ---------------- 날씨(무료 Open-Meteo) ---------------- */
+
+function v161Weather(force) {
+  var cached = null;
+  try { cached = JSON.parse(localStorage.getItem('petko_wx') || 'null'); } catch (e) { cached = null; }
+  if (!force && cached && cached.at && (Date.now() - cached.at) < 30 * 60 * 1000) {
+    GNOTE.weather = cached.v; return Promise.resolve(cached.v);
+  }
+  var lat = 37.5125, lng = 127.0351;
+  if (typeof fetch !== 'function') return Promise.resolve({});
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lng +
+    '&current=temperature_2m,relative_humidity_2m,weather_code,precipitation&timezone=Asia%2FSeoul';
+  var air = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + lat + '&longitude=' + lng +
+    '&current=pm10,pm2_5&timezone=Asia%2FSeoul';
+  return fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+    var c = (j && j.current) || {};
+    var v = { temp: c.temperature_2m, humidity: c.relative_humidity_2m, code: c.weather_code, rain: (c.precipitation || 0) > 0 };
+    return fetch(air).then(function (r2) { return r2.json(); }).then(function (a2) {
+      var ac = (a2 && a2.current) || {};
+      v.pm10 = ac.pm10; v.pm25 = ac.pm2_5;
+      return v;
+    }).catch(function () { return v; });
+  }).then(function (v) {
+    GNOTE.weather = v;
+    try { localStorage.setItem('petko_wx', JSON.stringify({ at: Date.now(), v: v })); } catch (e2) { }
+    return v;
+  }).catch(function () { return {}; });
+}
+
+function v161WxText(w) {
+  if (!w) return '';
+  var t = (w.temp === undefined || w.temp === null) ? '' : Math.round(w.temp) + '°';
+  var bits = [];
+  if (w.rain) bits.push('강수');
+  if (w.pm10 !== undefined && w.pm10 !== null) bits.push('PM10 ' + Math.round(w.pm10));
+  return [t]. concat(bits).filter(Boolean).join(' · ');
+}
+
+/* ---------------- PB 추천 ---------------- */
+
+function v161GuardianPb() {
+  var d = GNOTE.data;
+  if (!d || !d.개체 || !d.개체.length) return;
+  v161Weather(false).then(function (w) {
+    var dogs = d.개체;
+    var jobs = dogs.map(function (dog) {
+      return api('gpb', { g: GNOTE.tok, dog_id: dog.dog_id, wx: w || {} }).then(function (r) { return { dog: dog, r: r }; }).catch(function () { return null; });
+    });
+    Promise.all(jobs).then(function (list) {
+      var box = document.querySelector('#gPbList');
+      if (!box) return;
+      var html = '<div class="muted" style="margin-bottom:8px">' + esc(v161WxText(w)) + (v161WxText(w) ? ' 기준' : '') + '</div>';
+      var wt = document.querySelector('#gWxText'); if (wt) wt.textContent = v161WxText(w);
+      var any = false;
+      list.forEach(function (x) {
+        if (!x || !x.r || !x.r.items || !x.r.items.length) return;
+        any = true;
+        html += '<div class="pb-dog"><div class="pb-dog-t"><b>' + esc(x.dog.이름) + '</b> <span class="muted">' + esc(x.r.dog.견종 || '') +
+          (x.r.dog.연령대 ? ' · ' + esc(x.r.dog.연령대) : '') + '</span></div><div class="pb-cards">';
+        x.r.items.forEach(function (it) {
+          html += '<div class="pb-card"><div class="pb-kind">' + esc(it.구분) + (it.협업브랜드 ? ' · ' + esc(it.협업브랜드) : '') + '</div>' +
+            (it.이미지URL ? '<img src="' + esc(it.이미지URL) + '" alt="">' : '') +
+            '<b>' + esc(it.품목명) + '</b><div class="pb-price">' + money(it.판매가) + '원</div>' +
+            (it.배너 ? '<div class="pb-banner">' + esc(it.배너) + '</div>' : '') +
+            (it.이유 && it.이유.length ? '<div class="pb-why">' + it.이유.map(function (y) { return '<span class="chip mini">' + esc(y) + '</span>'; }).join('') + '</div>' : '') +
+            '<div class="row" style="margin-top:6px">' +
+            (it.외부링크 ? '<a class="btn sm primary" data-grlink="' + esc(it.sku) + '" href="' + esc(it.외부링크) + '" target="_blank" rel="noopener">콜라보 보기</a>' : '') +
+            '<button class="btn sm" data-gcart="' + esc(it.sku) + '" data-gdog="' + esc(x.dog.dog_id) + '">장바구니 담기</button>' +
+            '</div></div>';
+        });
+        html += '</div></div>';
+      });
+      if (!any) html += '<div class="empty">오늘 조건에 맞는 추천 상품이 아직 없습니다. 선생님이 곧 추가할 예정입니다.</div>';
+      box.innerHTML = html;
+      var btns = document.querySelectorAll('[data-gcart]');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].onclick = function () {
+          var sku = this.getAttribute('data-gcart'), dog = this.getAttribute('data-gdog');
+          api('gstore_act', { g: GNOTE.tok, sku: sku, dog_id: dog, 유형: '추천담기' }).catch(function () { });
+          guard(api('guardian_cart', { g: GNOTE.tok, sku: sku, dog_id: dog })).then(function (r) {
+            toast(r.항목명 + '을(를) 담았습니다 · 선생님이 결제 링크를 보내드립니다');
+          });
+        };
+      }
+      var rlinks = document.querySelectorAll('[data-grlink]');
+      for (var r = 0; r < rlinks.length; r++) {
+        rlinks[r].onclick = function () {
+          api('gstore_act', { g: GNOTE.tok, sku: this.getAttribute('data-grlink'), 유형: '추천클릭' }).catch(function () { });
+        };
+      }
+    });
+  });
+}
+
+/* ---------------- 바우처 · 쿠폰 · 결제 상세 ---------------- */
+
+function v161GuardianBenefits() {
+  api('gvouchers', { g: GNOTE.tok }).then(function (v) {
+    api('gcoupons', { g: GNOTE.tok, mark: 1 }).then(function (c) {
+      var box = document.querySelector('#gBenefitBody');
+      if (!box) return;
+      var vs = (v && v.items) || [], cs = (c && c.items) || [];
+      var sum = document.querySelector('#gBenefitSum');
+      if (sum) sum.textContent = (c && c.새쿠폰 ? '새 쿠폰 ' + c.새쿠폰 + ' · ' : '') + '사용가능 쿠폰 ' + ((c && c.사용가능) || 0);
+      var html = '';
+      var live = vs.filter(function (x) { return x.상태 === '사용중'; });
+      html += '<div class="muted" style="margin:4px 0">바우처 잔여</div>';
+      if (!live.length) html += '<div class="empty">등록된 바우처가 없습니다.</div>';
+      else html += '<div class="row">' + live.map(function (x) {
+        return '<span class="chip ' + (x.경고 ? 'warn' : 'ok') + '">' + esc(x.개체) + ' · ' + esc(x.서비스) + ' ' + x.잔여 + '/' + x.총횟수 + '회' +
+          (x.만료일 ? ' · ~' + esc(x.만료일.substring(5)) : '') + '</span>';
+      }).join('') + '</div>';
+      html += '<div class="muted" style="margin:8px 0 4px">쿠폰함</div>';
+      var usable = cs.filter(function (x) { return x.상태 === '발행'; });
+      if (!usable.length) html += '<div class="empty">사용할 수 있는 쿠폰이 없습니다.</div>';
+      else html += '<div class="row">' + usable.map(function (x) {
+        return '<span class="chip ok">🏷 ' + esc(x.명칭) + ' · ' + esc(x.할인표시) + ' · ' + esc(x.만료일) + '까지</span>';
+      }).join('') + '</div>';
+      box.innerHTML = html;
+    }).catch(function () { });
+  }).catch(function () { });
+}
+
+function v161GuardianPays() {
+  api('gpays', { g: GNOTE.tok }).then(function (d) {
+    var box = document.querySelector('#gPaysBody');
+    if (!box) return;
+    var items = (d && d.items) || [];
+    var sum = document.querySelector('#gPaysSum');
+    if (sum) sum.textContent = items.length ? items.length + '건' : '';
+    if (!items.length) { box.innerHTML = '<div class="empty">결제 내역이 없습니다.</div>'; return; }
+    var html = '';
+    items.slice(0, 6).forEach(function (p) {
+      html += '<div class="gp-row"><div class="row"><b>' + esc(String(p.결제시각 || p.날짜).substring(0, 16)) + '</b>' +
+        '<span class="chip mini">' + esc(p.결제수단) + '</span><span class="spacer"></span>' +
+        '<b>' + money(p.최종결제액) + '원</b></div>' +
+        '<div class="muted">정가 ' + money(p.정가합계) + ' · 할인 ' + money(p.할인액) + '원</div>' +
+        payItemsHtml(p.항목) + '</div>';
+    });
+    box.innerHTML = html;
+  }).catch(function () { });
+}
+
+/* ---------------- 보호자 채팅 ---------------- */
+
+function v161GuardianChat(first) {
+  if (!GNOTE.tok) return;
+  api('gchat', { g: GNOTE.tok, after: first ? '' : GNOTE.lastTs, mark: 1 }).then(function (d) {
+    if (!d) return;
+    var st = document.querySelector('#gChatState');
+    if (st) st.textContent = '실시간 연결';
+    var box = document.querySelector('#gChatMsgs');
+    if (!box) return;
+    var msgs = d.messages || [];
+    if (first) {
+      GNOTE.lastTs = msgs.length ? msgs[msgs.length - 1].시각 : '';
+      box.innerHTML = msgs.length ? msgs.map(v161MsgHtml).join('') : '<div class="empty">선생님께 궁금한 점을 남겨 보세요.</div>';
+    } else if (msgs.length) {
+      GNOTE.lastTs = msgs[msgs.length - 1].시각;
+      if (box.querySelector('.empty')) box.innerHTML = '';
+      for (var i = 0; i < msgs.length; i++) box.insertAdjacentHTML('beforeend', v161MsgHtml(msgs[i]));
+    }
+    var send = document.querySelector('#gChatSend');
+    if (send && !send._bound) {
+      send._bound = true;
+      send.onclick = function () {
+        var ta = document.querySelector('#gChatBody');
+        if (!ta || !ta.value.trim()) return;
+        var body = ta.value.trim(); ta.value = '';
+        guard(api('gchat_send', { g: GNOTE.tok, 본문: body })).then(function () { v161GuardianChat(false); });
+      };
+    }
+  }).catch(function () {
+    var st = document.querySelector('#gChatState');
+    if (st) st.textContent = '연결 지연';
+  });
+}
+
+/* ---------------- 고객용 이용 가이드 ---------------- */
+
+var V161_GUIDE = [
+  { id: 'g-timeline', title: '오늘 하루 타임라인 · 4슬롯 영상', icon: '🎬', link: '#gNoteBody',
+    desc: '오늘 아이가 어떤 활동을 했는지, 선생님이 남긴 영상·사진과 말풍선 코멘트를 시간 순서로 봅니다.',
+    why: '보호자가 가장 궁금한 것은 “오늘 우리 아이가 어땠는지”입니다. 하루 흐름과 선생님의 말을 한 화면에 모았습니다.',
+    use: ['위 알림장에서 아이를 고릅니다.', '선생님 말풍선과 4슬롯(영상 1·2, 훈련, 식사) 기록을 확인합니다.', '영상은 승인된 것만 보호자에게 공개됩니다.'] },
+  { id: 'g-body', title: '멍바디 건강체크 · 특이사항', icon: '🐾', link: '#gNoteBody',
+    desc: '체중·체온·심박·호흡과 그날의 판정, 특이사항을 확인합니다.',
+    why: '집에서 놓치기 쉬운 작은 변화를 센터에서 매일 같은 기준으로 기록해 보호자와 공유합니다.',
+    use: ['알림장의 멍바디 기록을 확인합니다.', '이상이 있으면 선생님이 이슈로 남기고 알림을 보냅니다.', '궁금한 점은 아래 채팅으로 바로 물어보세요.'] },
+  { id: 'g-salon', title: '펫살롱 예약 · 모바일 동의서', icon: '✂️', link: '#gNoteBody',
+    desc: '다음 미용 예약과 Before/After 기록을 보고, 미용 동의서를 휴대폰에서 서명합니다.',
+    why: '종이 동의서는 잃어버리기 쉽습니다. 예약과 동의를 같은 링크에서 끝내도록 했습니다.',
+    use: ['다음 미용 예약 날짜·메뉴를 확인합니다.', '동의서 링크를 받으면 손가락으로 서명합니다.', '미용 후 Before/After 사진과 코멘트를 확인합니다.'] },
+  { id: 'g-pb', title: '맞춤 추천 · 장바구니 통합결제', icon: '🛍', link: '#gPbBox',
+    desc: '아이의 견종·나이·건강 상태와 오늘 날씨에 맞는 PB·온라인 콜라보 상품을 추천합니다.',
+    why: '모두에게 같은 광고를 보내지 않습니다. 우리 아이에게 필요한 것만 골라 보여 드립니다.',
+    use: ['[오늘 우리 아이 맞춤 추천] 카드를 봅니다.', '[장바구니 담기]를 누르면 선생님이 결제 링크를 보내드립니다.', '콜라보 상품은 [콜라보 보기]로 브랜드 페이지에서 바로 결제합니다.'] },
+  { id: 'g-chat', title: '실시간 보호자 상담 채팅', icon: '💬', link: '#gChatBox',
+    desc: '선생님과 1:1로 대화하고, 추천 상품·동의서·리포트·결제 링크 카드를 받습니다.',
+    why: '전화가 어려운 시간에도 바로 물어볼 수 있게 했습니다. 대화는 센터 상담 기록으로 남습니다.',
+    use: ['맨 아래 [선생님과 상담 채팅]에 메시지를 씁니다.', '선생님이 보낸 카드에서 상품·동의서·결제로 이동합니다.', '답장은 자동으로 새로 고쳐집니다.'] },
+  { id: 'g-benefit', title: '바우처(회차권) · 쿠폰 혜택', icon: '🎟', link: '#gBenefit',
+    desc: '남은 회차권 횟수와 보유 쿠폰을 확인하고, 결제할 때 쿠폰을 바로 적용받습니다.',
+    why: '횟수가 얼마나 남았는지, 쓸 수 있는 쿠폰이 있는지 모르면 혜택을 놓칩니다. 알림장 첫 화면에 모아 두었습니다.',
+    use: ['[바우처 · 쿠폰 혜택]에서 잔여 횟수와 쿠폰을 확인합니다.', '결제할 때 선생님께 쿠폰 코드를 말하거나 앱에서 적용을 요청합니다.', '잔여가 2회 이하이면 재결제 안내를 드립니다.'] },
+  { id: 'g-install', title: '아이폰 · 안드로이드 홈 화면 앱', icon: '📱', link: '#gInstall',
+    desc: '링크를 홈 화면에 추가하면 주소창 없이 앱처럼 열립니다.',
+    why: '앱스토어 설치 없이도 매일 쓰는 알림장을 앱처럼 쓰실 수 있게 했습니다.',
+    use: ['아이폰 사파리: 아래 [공유] → [홈 화면에 추가].', '안드로이드 크롬: 오른쪽 위 ⋮ → [홈 화면에 추가].', '홈 화면의 펫코노트 아이콘으로 바로 열립니다.'] }
+];
+
+function v161GuideOpen() {
+  var html = '<h3>📘 펫코노트 이용 가이드</h3><div class="muted">항목을 누르면 설명으로 이동합니다.</div>' +
+    '<nav class="guide-toc">' + V161_GUIDE.map(function (g, i) {
+      return '<a href="javas' + 'cript:void(0)" data-gt="' + esc(g.id) + '"><span class="mt-n">' + (i + 1) + '</span>' + esc(g.title) + '</a>';
+    }).join('') + '</nav><div class="guide-body">';
+  V161_GUIDE.forEach(function (g, i) {
+    html += '<section class="guide-sec" id="' + esc(g.id) + '"><h4>' + esc(g.icon) + ' ' + (i + 1) + '. ' + esc(g.title) + '</h4>' +
+      '<div class="ms-box"><div class="ms-lb">설명</div><div>' + esc(g.desc) + '</div></div>' +
+      '<div class="ms-box"><div class="ms-lb">왜 이렇게 만들었나요</div><div>' + esc(g.why) + '</div></div>' +
+      '<div class="ms-box"><div class="ms-lb">사용법</div><ol>' + g.use.map(function (u) { return '<li>' + esc(u) + '</li>'; }).join('') + '</ol></div></section>';
+  });
+  html += '</div><div class="foot"><span class="chip ver-badge">v' + esc(v161Version()) + '</span>' +
+    '<span class="muted">가이드는 앱 버전과 함께 갱신됩니다.</span><span class="spacer"></span><button class="btn primary" id="gGuideX">확인</button></div>';
+  modal(html);
+  var x = document.querySelector('#gGuideX'); if (x) x.onclick = closeModal;
+  var as = document.querySelectorAll('[data-gt]');
+  for (var i = 0; i < as.length; i++) {
+    as[i].onclick = function () {
+      var el = document.getElementById(this.getAttribute('data-gt'));
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
+      return false;
+    };
+  }
+}
+
+function v161InstallGuide() {
+  modal('<h3>📱 홈 화면에 추가</h3>' +
+    '<div class="ms-box"><div class="ms-lb">아이폰 (사파리)</div><div>아래 [공유] 버튼 → <b>홈 화면에 추가</b> → [추가]</div></div>' +
+    '<div class="ms-box"><div class="ms-lb">안드로이드 (크롬)</div><div>오른쪽 위 ⋮ → <b>홈 화면에 추가</b> → [추가]</div></div>' +
+    '<div class="muted">추가하면 주소창 없이 전체화면으로 열리고, 펫코노트 아이콘이 생깁니다.</div>' +
+    '<div class="foot"><button class="btn primary" id="giX">확인</button></div>');
+  var x = document.querySelector('#giX'); if (x) x.onclick = closeModal;
+}
+
+/* 기존 보호자 라우트를 v1.6.1 화면으로 교체 */
+(function () {
+  for (var i = 0; i < routes.length; i++) {
+    if (String(routes[i][0]).indexOf('guardian') >= 0) routes[i][1] = v161GuardianView;
+  }
+})();
+
+/* ============================================================
+ * v1.6.1 프론트 (C) — GPS 출퇴근 위젯 바 · 근태 화면
+ * ============================================================ */
+
+var ATT = { state: null, timer: null, busy: false };
+
+function v161Geo() {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    return Promise.reject(new Error('이 기기에서 위치를 사용할 수 없습니다. 브라우저 위치 권한을 허용해 주세요.'));
+  }
+  return new Promise(function (resolve, reject) {
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: Math.round(pos.coords.accuracy || 0) });
+    }, function (err) {
+      reject(new Error('위치를 가져오지 못했습니다. GPS를 켜고 권한을 허용해 주세요.'));
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+  });
+}
+
+/** 위치를 한 번 얻고 cb(pos|null) 로 넘긴다. 위치를 못 얻어도 화면은 계속 그린다. */
+function v161Locate(cb) {
+  var done = false;
+  function once(pos) { if (done) return; done = true; cb(pos || null); }
+  try {
+    var p = v161Geo();
+    if (p && p.then) p.then(function (pos) { once(pos); });
+    if (p && p.catch) p.catch(function () { once(null); });
+  } catch (e) { once(null); }
+}
+
+function v161AttBarHtml(d) {
+  var phase = d.상태 || '출근 전';
+  var cls = phase === '근무중' ? 'working' : (phase === '퇴근' ? 'done' : '');
+  var sub = '';
+  if (phase === '출근 전') sub = d.기준 && d.기준.주소 ? '기준 ' + (d.기준.반경 || 30) + 'm' : '';
+  else if (phase === '근무중') sub = '출근 ' + esc(d.출근시각 || '') + (d.운행 && d.운행.운행중 ? ' · 🚗 ' + esc(d.운행.호차) : '');
+  else sub = '퇴근 ' + esc(d.퇴근시각 || '') + ' 완료';
+  var btn = d.다음 === 'checkout' ? '<button class="btn sm primary" id="attBarBtn">퇴근 체크</button>'
+    : (d.다음 === 'checkin' ? '<button class="btn sm primary" id="attBarBtn">출근 체크</button>'
+      : '<button class="btn sm ghost" id="attBarBtn" disabled>오늘 완료</button>');
+  return '<div class="att-in ' + cls + '"><span class="att-dot"></span>' +
+    '<span class="att-lb">' + esc(phase) + '</span><span class="att-sub">' + sub + '</span>' +
+    '<span class="spacer"></span>' + btn + '</div>';
+}
+
+function v161AttInit() {
+  var hdr = document.querySelector('#hdr');
+  if (!hdr) return;
+  if (!document.querySelector('#attBar')) {
+    hdr.insertAdjacentHTML('afterend', '<div id="attBar" class="att-bar" hidden></div>');
+  }
+  var bar = document.querySelector('#attBar');
+  if (bar) bar.onclick = function (e) {
+    var b = e.target && e.target.id === 'attBarBtn' ? e.target : null;
+    if (!b) return;
+    v161AttDo(b.textContent.indexOf('퇴근') >= 0 ? 'checkout' : 'checkin');
+  };
+  v161AttRefresh();
+  if (ATT.timer) clearInterval(ATT.timer);
+  ATT.timer = setInterval(v161AttRefresh, 60000);
+  /* ?action=checkin 원터치 딥링크 */
+  try {
+    var sp = new URLSearchParams(location.search || '');
+    if (sp.get('action') === 'checkin' || sp.get('action') === 'checkout') {
+      var mode = sp.get('action');
+      setTimeout(function () { if (state.token) v161AttDo(mode); }, 800);
+    }
+  } catch (e) { }
+}
+
+function v161AttRefresh() {
+  var bar = document.querySelector('#attBar');
+  if (!bar) return;
+  if (!state.token) { bar.hidden = true; return; }
+  var kind = v161AppKind();
+  if (kind === 'guardian' || (location.hash || '').indexOf('#/login') === 0) { bar.hidden = true; return; }
+  bar.hidden = false;
+  api('att_widget', {}).then(function (d) {
+    if (!d) return;
+    ATT.state = d;
+    bar.innerHTML = v161AttBarHtml(d);
+  }).catch(function () { bar.hidden = true; });
+}
+
+function v161AttOnRoute() {
+  var bar = document.querySelector('#attBar');
+  if (!bar) return;
+  if (!state.token || v161AppKind() === 'guardian') { bar.hidden = true; return; }
+  bar.hidden = false;
+  v161AttRefresh();
+}
+
+function v161AttDo(mode) {
+  if (ATT.busy) return;
+  ATT.busy = true;
+  toast('위치 확인 중…', 1500);
+  v161Geo().then(function (pos) {
+    return api('att_check', { mode: mode, lat: pos.lat, lng: pos.lng, accuracy: pos.accuracy });
+  }).then(function (r) {
+    if (r && r.need_reason) {
+      ATT.busy = false;
+      v161AttReasonModal(mode, r);
+      return;
+    }
+    ATT.busy = false;
+    var label = mode === 'checkin' ? '출근' : '퇴근';
+    if (r && r.반경내 === false) toast(label + ' ' + r.시각 + ' · 반경외 ' + r.거리m + 'm (팀장님께 알림)');
+    else toast(label + ' ' + (r.시각 || '') + (r.상태 === '지각' ? ' · 지각' : '') + (r.거리m !== undefined && r.거리m !== null ? ' · ' + r.거리m + 'm' : ''));
+    v161AttRefresh();
+    if ((location.hash || '').indexOf('#/attendance') === 0) v161AttendanceView();
+  }).catch(function (e) {
+    ATT.busy = false;
+    toast(e.message || '출퇴근 체크에 실패했습니다');
+  });
+}
+
+function v161AttReasonModal(mode, r) {
+  modal('<h3>센터 반경 밖입니다</h3>' +
+    '<div class="muted">현재 ' + esc(r.distance) + 'm · 허용 ' + esc(r.반경) + 'm. 사유를 남기면 팀장님께 알림이 갑니다.</div>' +
+    '<label class="f"><span class="l">사유</span><select id="arKind"><option>외근</option><option>픽업</option><option>드랍</option><option>출장</option><option>재택</option><option>기타</option></select></label>' +
+    '<label class="f"><span class="l">상세(선택)</span><input id="arMemo" type="text" placeholder="예: 학동로 픽업 중"></label>' +
+    '<div class="foot"><button class="btn" id="arX">취소</button><button class="btn primary" id="arGo">사유 남기고 체크</button></div>');
+  var x = document.querySelector('#arX'); if (x) x.onclick = function () { closeModal(); ATT.busy = false; };
+  var go = document.querySelector('#arGo');
+  if (go) go.onclick = function () {
+    var reason = document.querySelector('#arKind').value + (document.querySelector('#arMemo').value ? ' · ' + document.querySelector('#arMemo').value : '');
+    closeModal();
+    v161Geo().then(function (pos) {
+      return api('att_check', { mode: mode, lat: pos.lat, lng: pos.lng, accuracy: pos.accuracy, 사유: reason });
+    }).then(function (res) {
+      toast((mode === 'checkin' ? '출근' : '퇴근') + ' 기록 · 반경외 사유 저장');
+      v161AttRefresh();
+      if ((location.hash || '').indexOf('#/attendance') === 0) v161AttendanceView();
+    }).catch(function (e) { toast(e.message || '체크 실패'); ATT.busy = false; });
+  };
+}
+
+/* ---------------- 근태 화면 ---------------- */
+
+function v161AttendanceView() {
+  var v = $('#view');
+  v.innerHTML = pageHead('근태', 'GPS 30m 출퇴근 · 정상/지각/반경외 · 오늘과 이번 달',
+    '<button class="btn sm primary" id="attIn">출근 체크</button><button class="btn sm" id="attOut">퇴근 체크</button>' +
+    '<a class="btn sm" href="#/manual#manual-att">사용법</a>') +
+    '<div id="attState" class="empty">위치 확인 중…</div><div id="attToday" class="empty">불러오는 중…</div><div id="attMonth"></div>';
+  var bi = document.querySelector('#attIn'); if (bi) bi.onclick = function () { v161AttDo('checkin'); };
+  var bo = document.querySelector('#attOut'); if (bo) bo.onclick = function () { v161AttDo('checkout'); };
+  v161Locate(function (pos) {
+    api('att_state', pos ? { lat: pos.lat, lng: pos.lng } : {}).then(function (d) {
+    if (!d) return;
+    var box = document.querySelector('#attState');
+    if (!box) return;
+    var rec = d.기록 || {};
+    var dist = d.거리m === null || d.거리m === undefined ? '-' : d.거리m + 'm';
+    var inr = d.반경내 === null || d.반경내 === undefined ? '' : (d.반경내 ? '<span class="chip ok">반경 내</span>' : '<span class="chip bad">반경 밖</span>');
+    var html = '<div class="card att-card"><div class="grid g4">' +
+      stat('오늘 상태', d.상태) + stat('센터 거리', dist) + stat('허용 반경', (d.반경 || 30) + 'm') + stat('출근 기준', d.기준시각 || '-') +
+      '</div><div class="row" style="margin-top:10px">' + inr +
+      (d.지각예상 ? '<span class="chip warn">지각 예상</span>' : '') +
+      '<span class="muted">' + esc((d.기준 && d.기준.주소) || '') + '</span><span class="spacer"></span>' +
+      '<button class="btn sm" id="attMap">지도에서 보기</button></div>' +
+      '<div class="muted" style="margin-top:8px">출근 ' + esc(rec.출근시각 || '-') + ' (' + esc(rec.출근상태 || '-') + ')' +
+      ' · 퇴근 ' + esc(rec.퇴근시각 || '-') + ' (' + esc(rec.퇴근상태 || '-') + ')' +
+      (rec.사유 ? ' · 사유 ' + esc(rec.사유) : '') + '</div></div>';
+    box.outerHTML = '<div id="attState">' + html + '</div>';
+    var mb = document.querySelector('#attMap');
+    if (mb) mb.onclick = function () {
+      var c = d.기준 || {};
+      var url = 'https://map.kakao.com/link/map/' + encodeURIComponent('펫코도니아 센터') + ',' + c.lat + ',' + c.lng;
+      window.open(url, '_blank');
+    };
+    });
+  });
+  api('att_list', { date: todayStr() }).then(function (d) {
+    if (!d) return;
+    var box = document.querySelector('#attToday');
+    if (!box) return;
+    var html = '<div class="card"><div class="card-t"><span class="dot"></span>' + esc(d.date) + ' 근태' +
+      '<span class="spacer"></span><span class="muted">출근 ' + d.summary.출근 + ' · 퇴근 ' + d.summary.퇴근 + ' · 지각 ' + d.summary.지각 + ' · 반경외 ' + d.summary.반경외 + '</span></div>';
+    if (!d.rows.length) html += '<div class="empty">오늘 기록이 없습니다.</div>';
+    else {
+      html += '<table><thead><tr><th>이름</th><th>출근</th><th>거리</th><th>상태</th><th>퇴근</th><th>퇴근 거리</th><th>사유</th></tr></thead><tbody>';
+      d.rows.forEach(function (r) {
+        html += '<tr><td><b>' + esc(r.이름) + '</b></td><td>' + esc(r.출근시각 || '-') + '</td><td>' + (r.출근거리m === null ? '-' : r.출근거리m + 'm') + '</td>' +
+          '<td>' + attChip(r.출근상태) + '</td><td>' + esc(r.퇴근시각 || '-') + '</td>' +
+          '<td>' + (r.퇴근거리m === null ? '-' : r.퇴근거리m + 'm') + '</td><td class="muted">' + esc(r.사유 || '') + '</td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+    html += '</div>';
+    box.outerHTML = '<div id="attToday">' + html + '</div>';
+  });
+  api('attendance', { month: monthOf(state.date) }).then(function (d) {
+    if (!d) return;
+    var box = document.querySelector('#attMonth');
+    if (!box) return;
+    var html = '<div class="card"><div class="card-t"><span class="dot"></span>' + esc(d.month) + ' 월 기록' +
+      '<span class="spacer"></span><span class="muted">연차 ' + d.연차사용 + '일 · 지각 ' + (d.지각횟수 || 0) + '회</span></div>';
+    if (!d.rows.length) html += '<div class="empty">기록이 없습니다.</div>';
+    else {
+      html += '<table><thead><tr><th>날짜</th><th>근무</th><th>기준</th><th>출근</th><th>퇴근</th><th>지각</th></tr></thead><tbody>';
+      d.rows.slice(-14).reverse().forEach(function (r) {
+        html += '<tr><td>' + esc(r.날짜.substring(5)) + '(' + esc(r.요일) + ')</td><td>' + esc(r.예정) + (r.종료 ? '~' + esc(r.종료) : '') + '</td>' +
+          '<td>' + esc(r.기준 || '') + '</td><td>' + esc(r.출근) + '</td><td>' + esc(r.퇴근) + '</td>' +
+          '<td>' + (r.지각분 ? '<span class="chip bad">' + r.지각분 + '분</span>' : '-') + '</td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+    html += '</div>';
+    box.innerHTML = html;
+  });
+}
+
+function attChip(s) {
+  if (!s) return '-';
+  if (s === '반경외') return '<span class="chip bad">반경외</span>';
+  if (s === '지각') return '<span class="chip warn">지각</span>';
+  return '<span class="chip ok">' + esc(s) + '</span>';
+}
+
+(function () {
+  for (var i = 0; i < routes.length; i++) {
+    if (String(routes[i][0]).indexOf('#\\/attendance') >= 0 || String(routes[i][0]).indexOf('#/attendance') >= 0) routes[i][1] = v161AttendanceView;
+  }
+})();
+
+/* ============================================================
+ * v1.6.1 프론트 (D) — 인앱 촬영 · 임시보관(IndexedDB) · 편집/승인요청
+ *               · 집중훈련 / 교대휴게·검토 슬롯 배정
+ * ============================================================ */
+
+var CAP = { db: null, drafts: [], stream: null, rec: null, chunks: [], timer: null, dog: '', slot: 'V1', mode: 'video', dbWarn: false };
+
+var CAP_SLOTS = [['V1', '영상 1'], ['V2', '영상 2'], ['TR', '훈련'], ['MEAL', '식사']];
+
+/* ---------------- IndexedDB ---------------- */
+
+function capDbOpen() {
+  if (CAP.db) return Promise.resolve(CAP.db);
+  if (typeof indexedDB === 'undefined') return Promise.reject(new Error('이 브라우저는 임시보관을 지원하지 않습니다.'));
+  return new Promise(function (resolve, reject) {
+    var req = indexedDB.open('petko_capture', 1);
+    req.onupgradeneeded = function (e) {
+      var db = e.target.result;
+      if (!db.objectStoreNames.contains('drafts')) db.createObjectStore('drafts', { keyPath: 'id' });
+    };
+    req.onsuccess = function (e) { CAP.db = e.target.result; resolve(CAP.db); };
+    req.onerror = function () { reject(new Error('임시보관함을 열지 못했습니다.')); };
+  });
+}
+
+function capSave(draft) {
+  if (typeof indexedDB === 'undefined') return Promise.reject(new Error('이 브라우저는 임시보관을 지원하지 않습니다.'));
+  return capDbOpen().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction('drafts', 'readwrite');
+      tx.objectStore('drafts').put(draft);
+      tx.oncomplete = function () { resolve(draft); };
+      tx.onerror = function () { reject(new Error('임시보관 저장 실패')); };
+    });
+  });
+}
+
+function capList() {
+  if (typeof indexedDB === 'undefined') return Promise.resolve([]);
+  return capDbOpen().then(function (db) {
+    return new Promise(function (resolve) {
+      var tx = db.transaction('drafts', 'readonly');
+      var req = tx.objectStore('drafts').getAll();
+      req.onsuccess = function () { resolve(req.result || []); };
+      req.onerror = function () { resolve([]); };
+    });
+  });
+}
+
+function capDelete(id) {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(false);
+  return capDbOpen().then(function (db) {
+    return new Promise(function (resolve) {
+      var tx = db.transaction('drafts', 'readwrite');
+      tx.objectStore('drafts').delete(id);
+      tx.oncomplete = function () { resolve(true); };
+      tx.onerror = function () { resolve(false); };
+    });
+  });
+}
+
+/* ---------------- 촬영 화면 ---------------- */
+
+function viewCapture() {
+  var v = $('#view');
+  v.innerHTML = pageHead('인앱 촬영 · 편집', '원터치 촬영 → 자동 음소거·크롭·밝기 → 기기 임시보관 → 휴게 시간에 편집·승인요청',
+    '<a class="btn sm" href="#/media/board">4슬롯 상황판</a><a class="btn sm" href="#/manual#manual-capture">사용법</a>') +
+    '<div class="grid g2">' +
+    '<div class="card"><div class="card-t"><span class="dot"></span>촬영</div>' +
+    '<div class="grid g2"><label class="f"><span class="l">아이</span><select id="capDog"></select></label>' +
+    '<label class="f"><span class="l">슬롯</span><select id="capSlot">' + CAP_SLOTS.map(function (s) { return '<option value="' + s[0] + '">' + s[1] + '</option>'; }).join('') + '</select></label></div>' +
+    '<div class="cap-stage"><video id="capPrev" autoplay muted playsinline></video>' +
+    '<div class="cap-hint" id="capHint">[카메라 열기]를 누르면 촬영 화면이 켜집니다.</div></div>' +
+    '<div class="row" style="margin-top:10px">' +
+    '<button class="btn primary" id="capOpen">📷 카메라 열기</button>' +
+    '<button class="btn" id="capRec" disabled>● 녹화 시작</button>' +
+    '<button class="btn" id="capShot" disabled>📸 사진</button>' +
+    '<label class="btn" style="display:inline-block">파일 선택<input type="file" id="capFile" accept="video/*,image/*" hidden></label>' +
+    '</div>' +
+    '<div class="muted" style="margin-top:6px">영상은 최대 15초, 세로 4:5로 저장됩니다. 촬영본은 서버에 바로 올라가지 않고 이 기기에만 보관됩니다.</div></div>' +
+    '<div class="card"><div class="card-t"><span class="dot"></span>임시보관함 <span class="muted" id="capCount"></span></div>' +
+    '<div id="capDrafts" class="cap-drafts"><div class="empty">불러오는 중…</div></div></div></div>';
+
+  var sel = document.querySelector('#capDog');
+  if (sel) {
+    api('dogs', {}).then(function (d) {
+      var dogs = (d && (d.dogs || d.items)) || [];
+      sel.innerHTML = dogs.map(function (x) { return '<option value="' + esc(x.dog_id || x.id) + '">' + esc(x.이름 || x.dog_id) + '</option>'; }).join('');
+      CAP.dog = dogs.length ? (dogs[0].dog_id || dogs[0].id) : '';
+    }).catch(function () { });
+  }
+  var open = document.querySelector('#capOpen'); if (open) open.onclick = capCameraOpen;
+  var rec = document.querySelector('#capRec'); if (rec) rec.onclick = capToggleRecord;
+  var shot = document.querySelector('#capShot'); if (shot) shot.onclick = capPhoto;
+  var file = document.querySelector('#capFile'); if (file) file.onchange = capFilePick;
+  capRenderDrafts();
+}
+
+function capCameraOpen() {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast('이 기기/브라우저에서는 카메라를 열 수 없습니다. [파일 선택]을 사용해 주세요.');
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1080 }, height: { ideal: 1350 } }, audio: true })
+    .then(function (s) {
+      CAP.stream = s;
+      var vid = document.querySelector('#capPrev');
+      if (vid) { vid.srcObject = s; vid.play().catch(function () { }); }
+      var hint = document.querySelector('#capHint');
+      if (hint) hint.textContent = '카메라 준비 완료. [● 녹화 시작] 또는 [📸 사진]을 누르세요.';
+      var rb = document.querySelector('#capRec'); if (rb) { rb.disabled = false; rb.textContent = '● 녹화 시작'; }
+      var sb = document.querySelector('#capShot'); if (sb) sb.disabled = false;
+    }).catch(function (e) {
+      toast('카메라를 열지 못했습니다: ' + (e.message || e) + ' · 파일 선택을 사용해 주세요.');
+    });
+}
+
+function capToggleRecord() {
+  if (CAP.rec && CAP.rec.state === 'recording') { CAP.rec.stop(); return; }
+  if (!CAP.stream || typeof MediaRecorder === 'undefined') { toast('녹화를 지원하지 않습니다. 파일 선택을 사용해 주세요.'); return; }
+  CAP.chunks = [];
+  var types = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+  var mime = '';
+  for (var i = 0; i < types.length; i++) if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(types[i])) { mime = types[i]; break; }
+  try { CAP.rec = mime ? new MediaRecorder(CAP.stream, { mimeType: mime }) : new MediaRecorder(CAP.stream); }
+  catch (e) { toast('녹화를 시작할 수 없습니다.'); return; }
+  CAP.rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) CAP.chunks.push(ev.data); };
+  CAP.rec.onstop = function () {
+    var blob = new Blob(CAP.chunks, { type: (CAP.rec && CAP.rec.mimeType) || 'video/webm' });
+    capSaveDraft(blob, 'video');
+    var rb = document.querySelector('#capRec'); if (rb) rb.textContent = '● 녹화 시작';
+    if (CAP.timer) { clearTimeout(CAP.timer); CAP.timer = null; }
+  };
+  CAP.rec.start();
+  var rb2 = document.querySelector('#capRec'); if (rb2) rb2.textContent = '■ 녹화 중지';
+  CAP.timer = setTimeout(function () { if (CAP.rec && CAP.rec.state === 'recording') CAP.rec.stop(); }, 15000);
+}
+
+function capPhoto() {
+  var vid = document.querySelector('#capPrev');
+  if (!vid || !vid.videoWidth) { toast('카메라 화면이 아직 준비되지 않았습니다.'); return; }
+  var cv = document.createElement('canvas');
+  var rect = capCropRect(vid.videoWidth, vid.videoHeight, '4:5');
+  cv.width = rect.w; cv.height = rect.h;
+  var ctx = cv.getContext('2d');
+  ctx.filter = 'brightness(1.05)';
+  ctx.drawImage(vid, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
+  if (cv.toBlob) cv.toBlob(function (blob) { capSaveDraft(blob, 'photo'); }, 'image/jpeg', 0.9);
+  else toast('사진 저장을 지원하지 않습니다.');
+}
+
+function capFilePick(e) {
+  var f = e && e.target && e.target.files ? e.target.files[0] : null;
+  if (!f) return;
+  capSaveDraft(f, (f.type || '').indexOf('video') >= 0 ? 'video' : 'photo');
+}
+
+/** 4:5 크롭 영역(픽셀). 비율은 '4:5','1:1','9:16','원본'. */
+function capCropRect(w, h, ratio) {
+  prompt;
+  var target = ratio === '1:1' ? 1 : ratio === '9:16' ? 9 / 16 : ratio === '원본' ? (w / h) : 4 / 5;
+  var cur = w / h, cw, ch, x, y;
+  if (cur > target) { ch = h; cw = Math.round(h * target); x = Math.round((w - cw) / 2); y = 0; }
+  else { cw = w; ch = Math.round(w / target); x = 0; y = Math.round((h - ch) / 2); }
+  return { x: x, y: y, w: cw, h: ch };
+}
+
+function capSaveDraft(blob, kind) {
+  if (!blob) return;
+  var sel = document.querySelector('#capDog');
+  var dogId = sel ? sel.value : CAP.dog;
+  var slotSel = document.querySelector('#capSlot');
+  var slot = slotSel ? slotSel.value : CAP.slot;
+  if (!dogId) { toast('아이를 먼저 선택해 주세요'); return; }
+  var draft = {
+    id: 'CAP' + Date.now() + Math.floor(Math.random() * 900 + 100),
+    dog_id: dogId, date: todayStr(), slot: slot, kind: kind,
+    blob: blob, size: blob.size || 0, created: new Date().toISOString(),
+    edit: { start: 0, end: kind === 'video' ? 15 : 0, mute: true, crop: '4:5', bright: 1.05 },
+    comment: '', status: 'draft'
+  };
+  capSave(draft).then(function () {
+    toast('임시보관함에 저장했습니다 · 자동 음소거·크롭·밝기 적용');
+    capRenderDrafts();
+  }).catch(function (e) {
+    CAP.drafts.push(draft);
+    toast(e.message + ' (이번 화면에서만 보관됩니다)');
+    capRenderDrafts();
+  });
+}
+
+function capRenderDrafts() {
+  capList().then(function (list) {
+    CAP.drafts = list || [];
+    capPaintDrafts();
+  }).catch(function () { capPaintDrafts(); });
+}
+
+function capPaintDrafts() {
+  var box = document.querySelector('#capDrafts');
+  var cnt = document.querySelector('#capCount');
+  if (cnt) cnt.textContent = CAP.drafts.length + '건';
+  if (!box) return;
+  if (!CAP.drafts.length) { box.innerHTML = '<div class="empty">임시보관된 촬영본이 없습니다.</div>'; return; }
+  var html = '';
+  CAP.drafts.sort(function (a, b) { return a.created < b.created ? 1 : -1; });
+  CAP.drafts.forEach(function (d) {
+    var url = '';
+    try { url = URL.createObjectURL(d.blob); } catch (e) { url = ''; }
+    html += '<div class="cap-draft"><div class="cd-thumb">' +
+      (d.kind === 'video' ? '<video src="' + url + '" muted playsinline preload="metadata"></video>' : '<img src="' + url + '" alt="">') +
+      '</div><div class="cd-main"><b>' + esc(d.dog_id) + ' · ' + esc(capSlotLabel(d.slot)) + '</b>' +
+      '<div class="muted">' + esc(String(d.created || '').substring(5, 16).replace('T', ' ')) + ' · ' +
+      (d.kind === 'video' ? '영상' : '사진') + (d.size ? ' · ' + Math.round(d.size / 1024) + 'KB' : '') + '</div>' +
+      '<div class="muted">음소거 ' + (d.edit && d.edit.mute ? 'ON' : 'OFF') + ' · 크롭 ' + esc(d.edit ? d.edit.crop : '') + '</div></div>' +
+      '<div class="cd-act"><button class="btn sm primary" data-cedit="' + esc(d.id) + '">편집</button>' +
+      '<button class="btn sm ghost" data-cdel="' + esc(d.id) + '">삭제</button></div></div>';
+  });
+  box.innerHTML = html;
+  var es = document.querySelectorAll('[data-cedit]');
+  for (var i = 0; i < es.length; i++) {
+    es[i].onclick = function () { capEdit(this.getAttribute('data-cedit')); };
+  }
+  var ds = document.querySelectorAll('[data-cdel]');
+  for (var j = 0; j < ds.length; j++) {
+    ds[j].onclick = function () {
+      var id = this.getAttribute('data-cdel');
+      capDelete(id).then(function () { capRenderDrafts(); toast('삭제했습니다'); });
+    };
+  }
+}
+
+function capSlotLabel(s) {
+  for (var i = 0; i < CAP_SLOTS.length; i++) if (CAP_SLOTS[i][0] === s) return CAP_SLOTS[i][1];
+  return s;
+}
+
+/* ---------------- 편집 ---------------- */
+
+function capEdit(id) {
+  var d = null;
+  for (var i = 0; i < CAP.drafts.length; i++) if (CAP.drafts[i].id === id) d = CAP.drafts[i];
+  if (!d) return;
+  var url = '';
+  try { url = URL.createObjectURL(d.blob); } catch (e) { }
+  var ed = d.edit || { start: 0, end: 15, mute: true, crop: '4:5', bright: 1.05 };
+  var html = '<h3>편집 · ' + esc(d.dog_id) + ' / ' + esc(capSlotLabel(d.slot)) + '</h3>' +
+    '<div class="cap-editor"><div class="ce-prev">' +
+    (d.kind === 'video' ? '<video id="ceVid" src="' + url + '" controls playsinline></video>' : '<img id="ceImg" src="' + url + '" alt="">') +
+    '</div><div class="ce-ctl">' +
+    (d.kind === 'video' ? '<label class="f"><span class="l">시작(초)</span><input type="range" id="ceStart" min="0" max="15" step="0.1" value="' + (ed.start || 0) + '"><span class="muted" id="ceStartV">' + (ed.start || 0) + '초</span></label>' +
+      '<label class="f"><span class="l">끝(초)</span><input type="range" id="ceEnd" min="0.5" max="15" step="0.1" value="' + (ed.end || 15) + '"><span class="muted" id="ceEndV">' + (ed.end || 15) + '초</span></label>' +
+      '<label class="f row"><input type="checkbox" id="ceMute"' + (ed.mute ? ' checked' : '') + '> <span>음소거</span></label>' : '') +
+    '<label class="f"><span class="l">크롭</span><select id="ceCrop">' +
+    ['4:5', '1:1', '9:16', '원본'].map(function (r) { return '<option' + (r === ed.crop ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></label>' +
+    '<label class="f"><span class="l">밝기</span><input type="range" id="ceBright" min="0.6" max="1.6" step="0.01" value="' + (ed.bright || 1.05) + '"><span class="muted" id="ceBrightV">' + Math.round((ed.bright || 1.05) * 100) + '%</span></label>' +
+    '<label class="f"><span class="l">선생님 한마디</span><textarea id="ceComment" rows="2" maxlength="90" placeholder="보호자에게 보일 코멘트">' + esc(d.comment || '') + '</textarea></label>' +
+    '</div></div>' +
+    '<div class="foot"><button class="btn" id="ceX">닫기</button><button class="btn" id="ceSave">드래프트 저장</button>' +
+    '<button class="btn primary" id="ceSend">승인 요청</button></div>';
+  modal(html);
+  var x = document.querySelector('#ceX'); if (x) x.onclick = closeModal;
+  var st = document.querySelector('#ceStart'), en = document.querySelector('#ceEnd');
+  if (st) st.oninput = function () { document.querySelector('#ceStartV').textContent = this.value + '초'; };
+  if (en) en.oninput = function () { document.querySelector('#ceEndV').textContent = this.value + '초'; };
+  var br = document.querySelector('#ceBright');
+  if (br) br.oninput = function () { document.querySelector('#ceBrightV').textContent = Math.round(this.value * 100) + '%'; };
+  function readEdit() {
+    return {
+      start: st ? Number(st.value) : 0, end: en ? Number(en.value) : 0,
+      mute: document.querySelector('#ceMute') ? document.querySelector('#ceMute').checked : true,
+      crop: document.querySelector('#ceCrop').value, bright: Number(document.querySelector('#ceBright').value)
+    };
+  }
+  var sv = document.querySelector('#ceSave');
+  if (sv) sv.onclick = function () {
+    d.edit = readEdit(); d.comment = document.querySelector('#ceComment').value;
+    capSave(d).then(function () { closeModal(); capRenderDrafts(); toast('드래프트를 저장했습니다'); });
+  };
+  var sd = document.querySelector('#ceSend');
+  if (sd) sd.onclick = function () {
+    d.edit = readEdit(); d.comment = document.querySelector('#ceComment').value;
+    capExport(d).then(function (blob) {
+      return capUpload(blob, d);
+    }).then(function (r) {
+      return api('media_save', { dog_id: d.dog_id, date: d.date, slot: d.slot, op: 'done', immediate: 1,
+                                 media_type: d.kind, url: r.url, 코멘트: d.comment, 처리도구: 'inapp-canvas' });
+    }).then(function (res) {
+      d.status = 'sent';
+      capSave(d).then(function () { });
+      closeModal();
+      toast('승인 요청을 보냈습니다' + (res && res.승인상태 ? ' · ' + res.승인상태 : ''));
+      capRenderDrafts();
+    }).catch(function (e) { toast(e.message || '발송에 실패했습니다'); });
+  };
+}
+
+/** 편집값(구간·크롭·밝기·음소거)을 적용해 다시 인코딩한다. */
+function capExport(d, cb) {
+  return new Promise(function (resolve, reject) {
+    if (!d || !d.blob) { reject(new Error('촬영본이 없습니다.')); return; }
+    if (d.kind !== 'video') {
+      var img = new Image();
+      img.onload = function () {
+        var cv = document.createElement('canvas');
+        var rect = capCropRect(img.width, img.height, d.edit.crop);
+        cv.width = rect.w; cv.height = rect.h;
+        var ctx = cv.getContext('2d');
+        ctx.filter = 'brightness(' + (d.edit.bright || 1) + ')';
+        ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
+        if (cv.toBlob) cv.toBlob(function (b) { resolve(b); }, 'image/jpeg', 0.92);
+        else resolve(d.blob);
+      };
+      img.onerror = function () { reject(new Error('사진을 읽지 못했습니다.')); };
+      try { img.src = URL.createObjectURL(d.blob); } catch (e) { reject(e); }
+      return;
+    }
+    if (typeof MediaRecorder === 'undefined') { resolve(d.blob); return; }
+    var vid = document.createElement('video');
+    vid.muted = true; vid.playsInline = true; vid.src = URL.createObjectURL(d.blob);
+    vid.onloadedmetadata = function () {
+      var start = Math.max(0, Number(d.edit.start) || 0);
+      var end = Number(d.edit.end) || vid.duration || 15;
+      if (end > vid.duration) end = vid.duration;
+      if (end <= start) end = Math.min(vid.duration, start + 1);
+      var cv = document.createElement('canvas');
+      var rect = capCropRect(vid.videoWidth || 720, vid.videoHeight || 900, d.edit.crop);
+      cv.width = rect.w; cv.height = rect.h;
+      var ctx = cv.getContext('2d');
+      var stream = cv.captureStream ? cv.captureStream(30) : null;
+      if (!stream) { resolve(d.blob); return; }
+      var out = new MediaStream(stream.getVideoTracks());
+      try {
+        if (!d.edit.mute) {
+          /* 원본 오디오 트랙을 그대로 붙인다(음소거 OFF). */
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            var ac = new AC();
+            var srcNode = ac.createMediaElementSource(vid);
+            var dest = ac.createMediaStreamDestination();
+            srcNode.connect(dest);
+            var at = dest.stream.getAudioTracks()[0];
+            if (at) out.addTrack(at);
+          }
+        }
+      } catch (eA) { }
+      var rec;
+      try { rec = new MediaRecorder(out, { mimeType: 'video/webm;codecs=vp8' }); }
+      catch (e2) { try { rec = new MediaRecorder(out); } catch (e3) { resolve(d.blob); return; } }
+      var chunks = [];
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = function () { resolve(new Blob(chunks, { type: 'video/webm' })); };
+      vid.currentTime = start;
+      vid.onseeked = function () {
+        vid.play();
+        rec.start();
+        var stopAt = function () {
+          if (vid.currentTime >= end || vid.ended) {
+            try { rec.stop(); } catch (e4) { }
+            vid.pause();
+            return;
+          }
+          requestAnimationFrame(stopAt);
+        };
+        var draw = function () {
+          if (vid.paused && vid.currentTime >= end) return;
+          ctx.filter = 'brightness(' + (d.edit.bright || 1) + ')';
+          ctx.drawImage(vid, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
+          if (vid.currentTime < end && !vid.ended) requestAnimationFrame(draw);
+        };
+        draw();
+        stopAt();
+      };
+    };
+    vid.onerror = function () { reject(new Error('영상을 읽지 못했습니다.')); };
+  });
+}
+
+function capUpload(blob, d) {
+  return new Promise(function (resolve, reject) {
+    if (!blob) { reject(new Error('보낼 파일이 없습니다.')); return; }
+    var fr = new FileReader();
+    fr.onload = function () {
+      var name = 'petko_' + (d.dog_id || 'dog') + '_' + d.slot + '_' + Date.now() + (d.kind === 'video' ? '.webm' : '.jpg');
+      api('media_upload', { data: fr.result, name: name, mime: blob.type || (d.kind === 'video' ? 'video/webm' : 'image/jpeg') })
+        .then(resolve).catch(reject);
+    };
+    fr.onerror = function () { reject(new Error('파일을 읽지 못했습니다.')); };
+    fr.readAsDataURL(blob);
+  });
+}
+
+/* ---------------- 집중훈련 · 교대휴게/검토 슬롯 ---------------- */
+
+var TP = { date: '', data: null };
+
+function viewTrainingPlan() {
+  var v = $('#view');
+  v.innerHTML = pageHead('집중훈련 · 교대휴게/검토', '촬영은 집중훈련에, 편집·승인 요청은 휴게·검토 슬롯에',
+    '<button class="btn sm primary" id="tpAdd">+ 배정</button><a class="btn sm" href="#/media/board">4슬롯</a>') +
+    dateNav('tpDate', state.date) + '<div id="tpBody" class="empty">불러오는 중…</div>';
+  bindDateNav('tpDate', viewTrainingPlan);
+  TP.date = state.date;
+  api('training_plan', { date: state.date }).then(function (d) {
+    TP.data = d;
+    var html = '<div class="grid g4" style="margin:10px 0">' + stat('집중훈련', d.counts.집중훈련) +
+      stat('검토·발송', d.counts.검토발송) + stat('교대휴게', d.counts.휴게) + stat('검수 대기', d.검수대기, d.검수대기 > 0) + '</div>';
+    [['집중훈련', '🎯 집중훈련 — 촬영만 누적'], ['검토발송', '🎬 교대 휴게·영상검토/발송'], ['휴게', '☕ 교대 휴게']].forEach(function (g) {
+      var list = d[g[0]] || [];
+      html += '<div class="card"><div class="card-t"><span class="dot"></span>' + g[1] + '<span class="spacer"></span><span class="muted">' + list.length + '건</span></div>';
+      if (!list.length) html += '<div class="empty">배정이 없습니다.</div>';
+      else {
+        html += '<table><thead><tr><th>시간</th><th>선생님</th><th>아이</th><th>상태</th><th></th></tr></thead><tbody>';
+        list.forEach(function (b) {
+          html += '<tr><td>' + esc(b.start) + '~' + esc(b.end) + '</td><td><b>' + esc(b.staff) + '</b></td>' +
+            '<td>' + esc(b.개체 || '-') + '</td><td>' + esc(b.상태) + '</td>' +
+            '<td>' + (d.canEdit ? '<button class="btn sm" data-tdel="' + esc(b.block_id) + '">취소</button>' : '') + '</td></tr>';
+        });
+        html += '</tbody></table>';
+      }
+      html += '</div>';
+    });
+    html += '<div class="card"><div class="card-t"><span class="dot"></span>오늘 4슬롯</div>' +
+      (d.슬롯.length ? '<div class="row">' + d.슬롯.map(function (s) {
+        return '<span class="chip ' + (s.승인상태 === 'pending' ? 'warn' : s.승인상태 === 'approved' ? 'ok' : 'mini') + '">' +
+          esc(s.개체) + ' · ' + esc(s.slotLabel) + ' · ' + esc(s.승인상태 || '-') + '</span>';
+      }).join('') + '</div>' : '<div class="empty">오늘 촬영 기록이 없습니다.</div>') + '</div>';
+    var box = document.querySelector('#tpBody');
+    if (box) box.outerHTML = '<div id="tpBody">' + html + '</div>';
+    var dels = document.querySelectorAll('[data-tdel]');
+    for (var i = 0; i < dels.length; i++) {
+      dels[i].onclick = function () {
+        var id = this.getAttribute('data-tdel');
+        guard(api('training_block', { op: 'remove', block_id: id })).then(function () { toast('취소했습니다'); viewTrainingPlan(); });
+      };
+    }
+  });
+  var add = document.querySelector('#tpAdd');
+  if (add) add.onclick = tpAddModal;
+}
+
+function tpAddModal() {
+  api('staffs', {}).then(function (sd) {
+    api('dogs', {}).then(function (dd) {
+      var staff = (sd && sd.staff) || [], dogs = (dd && (dd.dogs || dd.items)) || [];
+      var html = '<h3>집중훈련 · 휴게 배정</h3>' +
+        '<div class="grid g2"><label class="f"><span class="l">구분</span><select id="tpType"><option value="집중훈련">집중훈련(촬영 누적)</option><option value="검토발송">교대휴게·영상검토/발송</option><option value="휴게">교대 휴게</option></select></label>' +
+        '<label class="f"><span class="l">선생님</span><select id="tpStaff">' + staff.map(function (s) { return '<option value="' + esc(s.staff_id) + '">' + esc(s.이름) + ' · ' + esc(s.팀 || '') + '</option>'; }).join('') + '</select></label></div>' +
+        '<div class="grid g2"><label class="f"><span class="l">시작</span><input type="time" id="tpStart" value="10:30"></label>' +
+        '<label class="f"><span class="l">종료</span><input type="time" id="tpEnd" value="11:10"></label></div>' +
+        '<label class="f"><span class="l">아이(선택)</span><select id="tpDog"><option value="">(없음)</option>' +
+        dogs.map(function (x) { return '<option value="' + esc(x.dog_id || x.id) + '">' + esc(x.이름 || x.dog_id) + '</option>'; }).join('') + '</select></label>' +
+        '<div class="foot"><button class="btn" id="tpX">닫기</button><button class="btn primary" id="tpGo">저장</button></div>';
+      modal(html);
+      var x = document.querySelector('#tpX'); if (x) x.onclick = closeModal;
+      var go = document.querySelector('#tpGo');
+      if (go) go.onclick = function () {
+        guard(api('training_block', { date: TP.date || state.date, 유형: document.querySelector('#tpType').value,
+          staff_id: document.querySelector('#tpStaff').value, dog_id: document.querySelector('#tpDog').value,
+          start: document.querySelector('#tpStart').value, end: document.querySelector('#tpEnd').value }))
+          .then(function () { closeModal(); toast('배정했습니다'); viewTrainingPlan(); });
+      };
+    });
+  });
+}
+
+/* 4슬롯 상황판 위에 오늘의 훈련/휴게 요약을 붙인다. */
+function v161MediaBoardWrap() {
+  viewMediaBoard();
+  setTimeout(function () {
+    if ((location.hash || '').indexOf('#/media/board') !== 0) return;
+    var head = document.querySelector('#view .page-h');
+    if (!head || document.querySelector('#tpMini')) return;
+    api('training_plan', { date: state.date }).then(function (d) {
+      if (!d) return;
+      head.insertAdjacentHTML('afterend',
+        '<div class="card tpm-mini" id="tpMini"><div class="card-t"><span class="dot"></span>오늘 훈련·휴게 슬롯' +
+        '<span class="spacer"></span><a class="btn sm" href="#/training-plan">배정/수정</a>' +
+        '<button class="btn sm primary" id="tpCapture">📹 인앱 촬영</button></div>' +
+        '<div class="row"><span class="chip">🎯 집중훈련 ' + d.counts.집중훈련 + '</span>' +
+        '<span class="chip">🎬 검토·발송 ' + d.counts.검토발송 + '</span>' +
+        '<span class="chip">☕ 휴게 ' + d.counts.휴게 + '</span>' +
+        '<span class="chip ' + (d.검수대기 ? 'warn' : 'ok') + '">검수 대기 ' + d.검수대기 + '</span></div></div>');
+      var b = document.querySelector('#tpCapture');
+      if (b) b.onclick = function () { location.hash = '#/capture'; };
+    }).catch(function () { });
+  }, 0);
+}
+
+routes.push([/^#\/capture\/?$/, viewCapture, 'capture']);
+routes.push([/^#\/training-plan\/?$/, viewTrainingPlan, 'training']);
+(function () {
+  for (var i = 0; i < routes.length; i++) {
+    if (String(routes[i][0]).indexOf('#\\/media\\/board') >= 0) routes[i][1] = v161MediaBoardWrap;
+  }
+  var side = document.querySelector('#side');
+  if (side) {
+    var groups = side.querySelectorAll('.side-group');
+    if (groups[1]) {
+      groups[1].insertAdjacentHTML('beforeend', '<a href="#/capture" data-nav="capture">📹 인앱 촬영</a>' +
+        '<a href="#/training-plan" data-nav="training">🎯 훈련·휴게 배정</a>');
+    }
+  }
+})();
+
+/* ============================================================
+ * v1.6.1 프론트 (E) — 픽드랍 운행자 실시간 위치 · 앱 내 자체 내비 · 카카오/티맵
+ * ============================================================ */
+
+var VEH = { data: null, timer: null, markers: {}, nav: null, navTimer: null, layer: null, routeLine: null, follow: false };
+
+function v161DriveLink(service, name, lat, lng) {
+  var n = encodeURIComponent(name || '목적지');
+  if (service === 'kakao') return 'kakaonavi://navigate?name=' + n + '&x=' + lng + '&y=' + lat + '&coord_type=wgs84&rp=' + n;
+  return 'tmap://route?goalname=' + n + '&goalx=' + lng + '&goaly=' + lat;
+}
+function v161DriveWeb(service, name, lat, lng) {
+  if (service === 'kakao') return 'https://map.kakao.com/link/to/' + encodeURIComponent(name || '목적지') + ',' + lat + ',' + lng;
+  return 'https://tmap.life/'; /* 티맵 웹은 목적지 프리필을 지원하지 않아 앱 실행 안내로 대체 */
+}
+
+function v161VehiclePanelHtml(d) {
+  var veh = (d && d.vehicles) || [];
+  var html = '<div class="card veh-card" id="vehCard"><div class="card-t"><span class="dot"></span>🚗 실시간 운행 위치' +
+    '<span class="spacer"></span><span class="muted">' + esc((d && d.폴링초) || 30) + '초 갱신 · ' + esc(String((d && d.시각) || '').substring(11, 16)) + '</span>' +
+    '<button class="btn sm" id="vehRefresh">↻</button></div>';
+  if (!veh.length) {
+    html += '<div class="empty">운행 기록이 없습니다. 운행자가 [운행 시작]을 누르면 여기에 표시됩니다.</div></div>';
+    return html;
+  }
+  veh.forEach(function (v) {
+    var run = v.운행중;
+    var stale = v.정지분 !== null && v.정지분 !== undefined ? v.정지분 : null;
+    html += '<div class="veh-row' + (run ? ' on' : '') + '">' +
+      '<div class="veh-ic">🚗</div><div class="veh-main"><div><b>' + esc(v.호차) + ' · ' + esc(v.담당자) + '</b> ' +
+      '<span class="chip ' + (run ? (stale !== null && stale > 5 ? 'warn' : 'ok') : 'mini') + '">' + (run ? (stale !== null ? '운행중 · ' + stale + '분 전 수신' : '운행중') : '운행 종료') + '</span></div>';
+    if (v.다음) {
+      html += '<div class="muted">다음 ' + esc(v.다음.회차 || '') + ' · <b>' + esc(v.다음.개체) + '</b> ' +
+        esc(v.다음.주소 || '') + (v.다음.남은km !== null && v.다음.남은km !== undefined ? ' · ' + v.다음.남은km + 'km / 약 ' + v.다음.eta분 + '분' : '') + '</div>';
+    } else {
+      html += '<div class="muted">' + (run ? '배정된 다음 목적지가 없습니다.' : '마지막 수신 ' + esc(String(v.시각 || '').substring(5, 16))) + '</div>';
+    }
+    html += '</div><div class="veh-act">';
+    if (v.다음) {
+      html += '<button class="btn sm primary" data-nav="' + esc(v.호차) + '">앱 내비</button>' +
+        '<a class="btn sm" href="' + esc(v161DriveLink('kakao', v.다음.개체, v.다음.lat, v.다음.lng)) + '">카카오내비</a>' +
+        '<a class="btn sm" href="' + esc(v161DriveLink('tmap', v.다음.개체, v.다음.lat, v.다음.lng)) + '">티맵</a>';
+    }
+    html += '</div></div>';
+  });
+  html += '<div class="muted" style="margin-top:6px">운행 위치는 업무·운행 중에만 수집되고 퇴근·운행 종료 시 자동 중단됩니다.</div></div>';
+  return html;
+}
+
+function v161VehLoad() {
+  if (!state.token) return;
+  api('drive_positions', { date: PD.date || todayStr() }).then(function (d) {
+    VEH.data = d;
+    var card = document.querySelector('#vehCard');
+    if (card) card.outerHTML = v161VehiclePanelHtml(d);
+    else {
+      var anchor = document.querySelector('#pdNotices') || document.querySelector('.pd-wrap');
+      if (anchor && anchor.insertAdjacentHTML) anchor.insertAdjacentHTML('beforebegin', v161VehiclePanelHtml(d));
+    }
+    var rf = document.querySelector('#vehRefresh'); if (rf) rf.onclick = v161VehLoad;
+    var nbs = document.querySelectorAll('[data-nav]');
+    for (var i = 0; i < nbs.length; i++) nbs[i].onclick = function () { v161NavStart(this.getAttribute('data-nav')); };
+    v161VehMapDraw(d);
+  }).catch(function () { });
+}
+
+function v161VehMapDraw(d) {
+  if (typeof L === 'undefined' || !PD.map) return;
+  if (!VEH.layer) VEH.layer = L.layerGroup().addTo(PD.map);
+  VEH.layer.clearLayers();
+  VEH.markers = {};
+  var list = (d && d.vehicles) || [];
+  list.forEach(function (v) {
+    if (v.lat === null || v.lat === undefined) return;
+    var color = PD_VEH_COLOR[v.호차] || '#1F1F1F';
+    var mk = L.marker([v.lat, v.lng], {
+      icon: L.divIcon({ className: 'pd-ic', html: '<div class="veh-pin" style="--pin:' + color + '">🚗</div>', iconSize: [36, 36], iconAnchor: [18, 18] }),
+      zIndexOffset: 900
+    });
+    mk.bindPopup('<b>🚗 ' + esc(v.호차) + ' · ' + esc(v.담당자) + '</b><br>' +
+      (v.운행중 ? '운행중' : '운행 종료') + (v.시각 ? ' · ' + esc(String(v.시각).substring(5, 16)) : '') +
+      (v.다음 ? '<br>다음: ' + esc(v.다음.개체) + ' (' + (v.다음.남은km === null ? '-' : v.다음.남은km + 'km') + ')' : ''));
+    VEH.layer.addLayer(mk);
+    VEH.markers[v.호차] = mk;
+  });
+  if (VEH.nav) v161NavUpdate();
+}
+
+function v161NavStart(vehLabel) {
+  var list = (VEH.data && VEH.data.vehicles) || [], v = null;
+  for (var i = 0; i < list.length; i++) if (list[i].호차 === vehLabel) v = list[i];
+  if (!v) { toast('차량 위치를 찾을 수 없습니다'); return; }
+  if (!v.다음) { toast('다음 목적지가 없습니다'); return; }
+  VEH.nav = { 호차: v.호차, 다음: v.다음, lastRoute: null, lastKey: '' };
+  VEH.follow = true;
+  v161NavUpdate(true);
+  if (VEH.navTimer) clearInterval(VEH.navTimer);
+  VEH.navTimer = setInterval(function () {
+    if (!VEH.nav || (location.hash || '').indexOf('#/pickdrop') !== 0) { clearInterval(VEH.navTimer); VEH.navTimer = null; return; }
+    v161VehLoad();
+  }, 10000);
+}
+
+function v161NavStop() {
+  VEH.nav = null; VEH.follow = false;
+  if (VEH.navTimer) { clearInterval(VEH.navTimer); VEH.navTimer = null; }
+  var b = document.querySelector('#navBar'); if (b) b.innerHTML = '';
+  if (VEH.routeLine && PD.map) { try { PD.map.removeLayer(VEH.routeLine); } catch (e) { } }
+  VEH.routeLine = null;
+}
+
+function v161NavUpdate(force) {
+  if (!VEH.nav) return;
+  var list = (VEH.data && VEH.data.vehicles) || [], v = null;
+  for (var i = 0; i < list.length; i++) if (list[i].호차 === VEH.nav.호차) v = list[i];
+  if (!v) return;
+  if (v.다음) VEH.nav.다음 = v.다음;
+  var d = VEH.nav.다음;
+  var bar = document.querySelector('#navBar');
+  if (!bar) {
+    var host = document.querySelector('#view .page-h');
+    if (host && host.insertAdjacentHTML) host.insertAdjacentHTML('afterend', '<div id="navBar"></div>');
+    bar = document.querySelector('#navBar');
+  }
+  if (!bar) return;
+  var head = '<div class="nav-bar"><div class="nav-i">🧭</div><div class="nav-main"><div class="nav-t">앱 내 자체 내비 · ' + esc(VEH.nav.호차) + '</div>' +
+    '<div class="nav-turn" id="navTurn">경로 계산 중…</div>' +
+    '<div class="muted" id="navRest">다음 ' + esc(d.개체) + ' · ' + esc(d.주소 || '') + '</div></div>' +
+    '<div class="nav-act"><button class="btn sm" id="navFollow">중심 ' + (VEH.follow ? 'ON' : 'OFF') + '</button>' +
+    '<a class="btn sm" href="' + esc(v161DriveLink('kakao', d.개체, d.lat, d.lng)) + '">카카오</a>' +
+    '<a class="btn sm" href="' + esc(v161DriveLink('tmap', d.개체, d.lat, d.lng)) + '">티맵</a>' +
+    '<button class="btn sm ghost" id="navX">종료</button></div></div>';
+  bar.innerHTML = head;
+  var fx = document.querySelector('#navX'); if (fx) fx.onclick = v161NavStop;
+  var ff = document.querySelector('#navFollow');
+  if (ff) ff.onclick = function () { VEH.follow = !VEH.follow; v161NavUpdate(true); };
+
+  if (v.lat === null || v.lat === undefined) return;
+  var key = v.호차 + '|' + d.stop_id + '|' + Math.round(v.lat * 10000) + ',' + Math.round(v.lng * 10000);
+  if (!force && VEH.nav.lastKey === key) {
+    v161NavPaintDistance(v, d);
+    return;
+  }
+  VEH.nav.lastKey = key;
+  v161OsrmRoute(v, d).then(function (r) {
+    if (!r) { v161NavPaintDistance(v, d); return; }
+    VEH.nav.lastRoute = r;
+    v161NavPaintDistance(v, d, r);
+    v161NavDrawLine(r);
+    if (VEH.follow && PD.map) {
+      try { PD.map.setView([v.lat, v.lng], Math.max(PD.map.getZoom(), 15), { animate: true }); } catch (e) { }
+    }
+  });
+}
+
+function v161NavPaintDistance(v, d, route) {
+  var turn = document.querySelector('#navTurn'), rest = document.querySelector('#navRest');
+  if (!turn) return;
+  var km = d.남은km, min = d.eta분;
+  var instr = '직진';
+  if (route) {
+    km = Math.round((route.distance || 0) / 100) / 10;
+    min = Math.max(1, Math.round((route.duration || 0) / 60));
+    instr = v161TurnText(route.next);
+  } else {
+    for (var i = 0; i < ((VEH.data && VEH.data.vehicles) || []).length; i++) {
+      var x = VEH.data.vehicles[i];
+      if (x.호차 === v.호차 && x.다음) { km = x.다음.남은km; min = x.다음.eta분; }
+    }
+  }
+  turn.innerHTML = '<b>' + esc(instr) + '</b>' + (km !== null && km !== undefined ? ' · <b>' + km + 'km</b> · 약 ' + min + '분' : '');
+  rest.innerHTML = '다음 ' + esc(d.개체) + ' · ' + esc(d.주소 || '') + ' · 예정 ' + esc(pdTime(d.예정시각) || '-');
+}
+
+function v161TurnText(step) {
+  if (!step) return '경로를 따라 직진';
+  var m = step.maneuver || {};
+  var type = m.type || '', mod = m.modifier || '';
+  var road = step.name ? ' (' + step.name + ')' : '';
+  var map = {
+    'turn': '회전', 'new name': '직진', 'continue': '직진', 'merge': '합류', 'on ramp': '진입',
+    'off ramp': '진출', 'fork': '갈림길', 'end of road': '도로 끝', 'roundabout': '회전교차로', 'arrive': '목적지 도착'
+  };
+  if (type === 'arrive') return '목적지 도착';
+  var dir = { 'left': '좌회전', 'right': '우회전', 'slight left': '좌측', 'slight right': '우측',
+              'sharp left': '급좌회전', 'sharp right': '급우회전', 'straight': '직진', 'uturn': '유턴' }[mod] || '';
+  var dist = step.distance ? ' · ' + Math.round(step.distance) + 'm' : '';
+  return (dir || map[type] || '직진') + road + dist;
+}
+
+function v161OsrmRoute(from, to) {
+  if (typeof fetch !== 'function') return Promise.resolve(null);
+  if (from.lat === null || from.lat === undefined || to.lat === null || to.lat === undefined) return Promise.resolve(null);
+  var url = PD_OSRM + '/route/v1/driving/' + from.lng + ',' + from.lat + ';' + to.lng + ',' + to.lat +
+    '?overview=full&geometries=geojson&steps=true';
+  return fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+    var rt = j && j.routes && j.routes[0];
+    if (!rt) return null;
+    var step = null, legs = rt.legs || [];
+    if (legs[0] && legs[0].steps && legs[0].steps.length) step = legs[0].steps[0];
+    return { distance: rt.distance, duration: rt.duration, coords: rt.geometry.coordinates, next: step };
+  }).catch(function () { return null; });
+}
+
+function v161NavDrawLine(r) {
+  if (typeof L === 'undefined' || !PD.map || !r || !r.coords) return;
+  if (VEH.routeLine) { try { PD.map.removeLayer(VEH.routeLine); } catch (e) { } }
+  var pts = [];
+  for (var i = 0; i < r.coords.length; i++) pts.push([r.coords[i][1], r.coords[i][0]]);
+  VEH.routeLine = L.polyline(pts, { color: '#0E7C66', weight: 6, opacity: 0.85, dashArray: '1 0' }).addTo(PD.map);
+}
+
+/* 기존 팝업에 목적지별 카카오/티맵 버튼을 덧붙인다. */
+(function () {
+  if (typeof pdPopupHtml !== 'function') return;
+  var orig = pdPopupHtml;
+  pdPopupHtml = function (s) {
+    var h = orig(s);
+    if (s.lat === null || s.lat === undefined) return h;
+    var k = v161DriveLink('kakao', s.개체, s.lat, s.lng), t = v161DriveLink('tmap', s.개체, s.lat, s.lng);
+    return h.replace(/<\/div>\s*$/, '') +
+      '<div class="row" style="gap:4px;margin-top:4px"><a class="btn sm" href="' + esc(k) + '">카카오내비</a>' +
+      '<a class="btn sm" href="' + esc(t) + '">티맵</a>' +
+      '<a class="btn sm ghost" href="' + esc(v161DriveWeb('kakao', s.개체, s.lat, s.lng)) + '" target="_blank" rel="noopener">웹지도</a></div></div>';
+  };
+})();
+
+function v161PickdropWrap() {
+  viewPickdrop();
+  setTimeout(function () {
+    if ((location.hash || '').indexOf('#/pickdrop') !== 0) return;
+    v161VehLoad();
+    if (VEH.timer) clearInterval(VEH.timer);
+    VEH.timer = setInterval(function () {
+      if ((location.hash || '').indexOf('#/pickdrop') !== 0) { clearInterval(VEH.timer); VEH.timer = null; return; }
+      if (typeof document !== 'undefined' && document.hidden) return;
+      v161VehLoad();
+    }, 30000);
+  }, 0);
+}
+
+/* 경영포탈에도 차량 요약 카드 */
+function v161ExecWrap() {
+  viewExec();
+  setTimeout(function () {
+    if ((location.hash || '').indexOf('#/exec') !== 0 && (location.hash || '').indexOf('#/ceo') !== 0) return;
+    var head = document.querySelector('#view .page-h');
+    if (!head || document.querySelector('#execVeh')) return;
+    api('drive_positions', { date: todayStr() }).then(function (d) {
+      var veh = (d && d.vehicles) || [];
+      var html = '<div class="card" id="execVeh"><div class="card-t"><span class="dot"></span>🚗 픽드랍 운행' +
+        '<span class="spacer"></span><a class="btn sm" href="#/pickdrop">라이브맵</a></div>';
+      if (!veh.length) html += '<div class="muted">오늘 운행 기록이 없습니다.</div>';
+      else html += '<div class="row">' + veh.map(function (v) {
+        return '<span class="chip ' + (v.운행중 ? 'ok' : 'mini') + '">🚗 ' + esc(v.호차) + ' · ' + esc(v.담당자) +
+          (v.다음 ? ' → ' + esc(v.다음.개체) + (v.다음.eta분 ? ' ' + v.다음.eta분 + '분' : '') : '') + '</span>';
+      }).join('') + '</div>';
+      html += '</div>';
+      head.insertAdjacentHTML('afterend', html);
+    }).catch(function () { });
+  }, 0);
+}
+
+(function () {
+  for (var i = 0; i < routes.length; i++) {
+    var src = String(routes[i][0]);
+    if (src.indexOf('#\\/pickdrop') >= 0) routes[i][1] = v161PickdropWrap;
+    if (src.indexOf('#\\/exec') >= 0) routes[i][1] = v161ExecWrap;
+  }
+})();
+
+/* ============================================================
+ * v1.6.1 프론트 (F) — 마스터 동기화/CSV · 견주 상세(스토어·채팅·동의) · PB
+ * ============================================================ */
+
+/* ---------------- 마스터 툴바 ---------------- */
+
+function v161MasterView() {
+  viewMaster();
+  setTimeout(function () {
+    if ((location.hash || '').indexOf('#/master') !== 0) return;
+    var head = document.querySelector('#view .page-h');
+    if (!head || document.querySelector('#msSyncBar')) return;
+    head.insertAdjacentHTML('afterend',
+      '<div class="card ms-toolbar" id="msSyncBar"><div class="card-t"><span class="dot"></span>시트 · 엑셀 양방향' +
+      '<span class="spacer"></span><span class="muted">앞자리 0·날짜 보존(UTF-8 BOM)</span></div>' +
+      '<div class="row">' +
+      '<button class="btn sm primary" id="msSync">↻ 시트 즉시 동기화</button>' +
+      '<button class="btn sm" id="msExport">⬇ CSV 내려받기</button>' +
+      '<button class="btn sm" id="msImport">⬆ CSV 올리기</button>' +
+      '<button class="btn sm" id="msValid">▣ 시트 드롭다운 적용</button>' +
+      '<span class="spacer"></span><span class="muted" id="msSyncInfo"></span></div></div>');
+    var s = document.querySelector('#msSync'); if (s) s.onclick = v161MasterSync;
+    var ex = document.querySelector('#msExport'); if (ex) ex.onclick = v161MasterExport;
+    var im = document.querySelector('#msImport'); if (im) im.onclick = v161MasterImport;
+    var va = document.querySelector('#msValid'); if (va) va.onclick = v161MasterValidation;
+  }, 0);
+}
+
+function v161MasterSync() {
+  var info = document.querySelector('#msSyncInfo');
+  if (info) info.textContent = '동기화 중…';
+  guard(api('master_sync', { table: MASTER_TABLE })).then(function (r) {
+    var keys = [];
+    for (var k in (r.counts || {})) if (r.counts.hasOwnProperty(k)) keys.push(k + ' ' + r.counts[k]);
+    toast('시트 즉시 동기화 완료 · ' + keys.slice(0, 4).join(' · '));
+    if (info) info.textContent = '동기화 ' + String(r.시각 || '').substring(11, 19);
+    cacheBust('');
+    loadMaster();
+  });
+}
+
+function v161MasterExport() {
+  guard(api('master_export', { table: MASTER_TABLE })).then(function (r) {
+    if (!r || !r.csv) { toast('내보낼 데이터가 없습니다'); return; }
+    try {
+      var blob = new Blob([r.csv], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = r.filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      toast(r.rows + '행 CSV를 내려받았습니다 · 엑셀에서 바로 열립니다');
+    } catch (e) {
+      modal('<h3>CSV</h3><div class="muted">' + esc(r.filename) + '</div><textarea rows="12" style="width:100%">' + esc(r.csv) + '</textarea>' +
+        '<div class="foot"><button class="btn" id="cexCsv">닫기</button></div>');
+      var x = document.querySelector('#cexCsv'); if (x) x.onclick = closeModal;
+    }
+  });
+}
+
+function v161MasterImport() {
+  modal('<h3>CSV · 엑셀 일괄 올리기</h3>' +
+    '<div class="muted">[⬇ CSV 내려받기]로 받은 양식에 값을 채워 올리면 됩니다. 최대 500행 · ' + esc(MASTER_TABLE) + '</div>' +
+    '<label class="f"><span class="l">파일</span><input type="file" id="miFile" accept=".csv,text/csv"></label>' +
+    '<label class="f"><span class="l">또는 붙여넣기</span><textarea id="miText" rows="6" placeholder="헤더 포함 CSV"></textarea></label>' +
+    '<div class="foot"><button class="btn" id="miX">닫기</button><button class="btn primary" id="miGo">반영</button></div>');
+  var x = document.querySelector('#miX'); if (x) x.onclick = closeModal;
+  var file = document.querySelector('#miFile');
+  if (file) file.onchange = function () {
+    var f = file.files && file.files[0];
+    if (!f) return;
+    var fr = new FileReader();
+    fr.onload = function () { var t = document.querySelector('#miText'); if (t) t.value = fr.result; };
+    fr.readAsText(f, 'utf-8');
+  };
+  var go = document.querySelector('#miGo');
+  if (go) go.onclick = function () {
+    var csv = document.querySelector('#miText').value;
+    if (!csv.trim()) { toast('CSV 내용이 없습니다'); return; }
+    guard(api('master_import', { table: MASTER_TABLE, csv: csv })).then(function (r) {
+      closeModal();
+      toast('반영 완료 · 신규 ' + r.created + ' · 수정 ' + r.updated + ' · 건너뜀 ' + r.skipped);
+      if (r.errors && r.errors.length) {
+        modal('<h3>일부 행 오류</h3><div class="muted">' + r.errors.length + '건</div><table><thead><tr><th>행</th><th>키</th><th>오류</th></tr></thead><tbody>' +
+          r.errors.map(function (e) { return '<tr><td>' + e.row + '</td><td>' + esc(e.id) + '</td><td>' + esc(e.error) + '</td></tr>'; }).join('') +
+          '</tbody></table><div class="foot"><button class="btn" id="miErrX">닫기</button></div>');
+        var e2 = document.querySelector('#miErrX'); if (e2) e2.onclick = closeModal;
+      }
+      cacheBust(''); loadMaster();
+    });
+  };
+}
+
+function v161MasterValidation() {
+  guard(api('master_validation', {})).then(function (r) {
+    toast('시트 드롭다운 ' + r.applied + '개 열 적용');
+    var skipped = (r.details || []).filter(function (x) { return x.error; });
+    if (skipped.length) toast('일부 열은 시트 권한/형식 때문에 건너뛰었습니다', 3000);
+  });
+}
+
+/* ---------------- 견주 상세 — 스토어·채팅·동의 이력 ---------------- */
+
+function v161OwnerView(id) {
+  viewOwner(id);
+  var v = $('#view');
+  if (v && v.insertAdjacentHTML) v.insertAdjacentHTML('beforeend', '<div id="owAct" class="empty">활동 불러오는 중…</div>');
+  v161OwnerActivity(id, '');
+}
+
+function v161OwnerActivity(ownerId, dogId) {
+  var wx = GNOTE.weather || {};
+  api('owner_activity', { owner_id: ownerId, wx: wx }).then(function (d) {
+    var box = document.querySelector('#owAct');
+    if (!box || !d) return;
+    var html = '<div class="card"><div class="card-t"><span class="dot"></span>견주 활동 · 스토어/채팅/동의' +
+      '<span class="spacer"></span><a class="btn sm" href="#/chat?room=' + esc(d.chat.room_id) + '">채팅 열기</a></div>' +
+      '<div class="grid g4" style="margin-bottom:8px">' + stat('미결제', money(d.미결제합계) + '원', d.미결제합계 > 0) +
+      stat('스토어 활동', d.store.length + '건') + stat('채팅 안읽음', d.chat.안읽음, d.chat.안읽음 > 0) +
+      stat('동의서', d.consents.length + '건') + '</div>' +
+      '<div class="grid g4" style="margin-bottom:8px">' +
+      stat('바우처 잔여', (d.vouchers || []).filter(function (x) { return x.상태 === '사용중'; }).reduce(function (a, b) { return a + b.잔여; }, 0) + '회') +
+      stat('사용가능 쿠폰', (d.coupons || []).filter(function (x) { return x.상태 === '발행'; }).length) +
+      stat('카톡 이력', (d.kakaoTotal || 0) + '건') +
+      stat('결제', (d.pays || []).length + '건') + '</div>';
+
+    if (d.추천 && d.추천.length) {
+      html += '<div class="muted" style="margin:6px 0 2px">추천 매칭</div><div class="row">';
+      d.추천.forEach(function (r) {
+        html += '<span class="chip">' + esc(r.개체) + ' · ' + (r.items.length ? esc(r.items[0].품목명) + ' 외 ' + r.items.length : '매칭 없음') + '</span>';
+      });
+      html += '</div>';
+    }
+
+    html += '<div class="muted" style="margin:10px 0 2px">바우처 · 쿠폰</div>';
+    var vlist = (d.vouchers || []).filter(function (x) { return x.상태 !== '취소'; });
+    if (!vlist.length) html += '<div class="empty">보유 바우처가 없습니다.</div>';
+    else html += '<div class="row">' + vlist.map(function (v) {
+      return '<span class="chip ' + (v.상태 !== '사용중' ? 'mini' : (v.경고 ? 'warn' : 'ok')) + '">' + esc(v.개체) + ' · ' + esc(v.서비스) + ' ' + v.잔여 + '/' + v.총횟수 + '회' + (v.만료일 ? ' · ~' + esc(v.만료일) : '') + '</span>';
+    }).join('') + '</div>';
+    var clist = (d.coupons || []).filter(function (x) { return x.상태 === '발행'; });
+    if (clist.length) html += '<div class="row" style="margin-top:6px">' + clist.map(function (c) {
+      return '<span class="chip ok">🏷 ' + esc(c.명칭) + ' · ' + esc(c.할인표시) + ' · ' + esc(c.코드) + '</span>';
+    }).join('') + '</div>';
+    else html += '<div class="muted" style="margin-top:4px">사용 가능한 쿠폰이 없습니다. <a href="#/coupon">쿠폰 발행</a></div>';
+
+    html += '<div class="muted" style="margin:10px 0 2px">카톡 상담/소통 이력</div>';
+    html += '<div class="row" style="margin-bottom:6px"><button class="btn sm primary" id="owKakao">💬 카톡 대화내역(.txt) 가져오기</button>' +
+      '<span class="muted">' + (d.kakaoTotal || 0) + '건 저장됨</span></div>';
+    if (!(d.kakao || []).length) html += '<div class="empty">가져온 카톡 이력이 없습니다.</div>';
+    else html += '<div class="ow-chat">' + d.kakao.slice(0, 8).map(function (k) {
+      return '<div class="cm-line"><span class="muted">' + esc(k.날짜 + ' ' + k.시각) + ' · ' + esc(k.발신자) + '</span> ' +
+        (k.유형 && k.유형 !== '텍스트' ? '<span class="chip mini">' + esc(k.유형) + '</span> ' : '') + esc(String(k.내용 || '').replace(/\n/g, ' ').substring(0, 80)) + '</div>';
+    }).join('') + '</div>';
+
+    html += '<div class="muted" style="margin:10px 0 2px">스토어 활동(추천·장바구니·구매)</div>';
+    if (!d.store.length) html += '<div class="empty">스토어 활동이 없습니다.</div>';
+    else {
+      html += '<table><thead><tr><th>시각</th><th>유형</th><th>개체</th><th>상품</th><th>금액</th></tr></thead><tbody>';
+      d.store.slice(0, 12).forEach(function (s) {
+        html += '<tr><td>' + esc(String(s.시각).substring(5, 16)) + '</td><td>' + storeChip(s.유형) + '</td>' +
+          '<td>' + esc(s.개체 || s.dog_id) + '</td><td>' + esc(s.품목명 || s.sku) + '</td><td>' + (s.금액 ? money(s.금액) + '원' : '-') + '</td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+
+    html += '<div class="muted" style="margin:10px 0 2px">장바구니 · 결제</div>';
+    if (!d.cart.length) html += '<div class="empty">장바구니 이력이 없습니다.</div>';
+    else {
+      html += '<table><thead><tr><th>날짜</th><th>개체</th><th>항목</th><th>금액</th><th>상태</th></tr></thead><tbody>';
+      d.cart.slice(0, 10).forEach(function (c) {
+        html += '<tr><td>' + esc(c.날짜) + '</td><td>' + esc(c.개체) + '</td><td>' + esc(c.항목명) + '</td>' +
+          '<td>' + money(c.금액) + '원</td><td>' + esc(c.상태) + '</td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+    if (d.pays && d.pays.length) {
+      html += '<div class="muted" style="margin:10px 0 2px">결제 내역 (항목별)</div>';
+      d.pays.slice(0, 5).forEach(function (p) {
+        html += '<div class="gp-row"><div class="row"><b>' + esc(String(p.결제시각).substring(0, 16)) + '</b>' +
+          '<span class="chip mini">' + esc(p.결제수단) + '</span>' + (p.개체 ? '<span class="chip mini">' + esc(p.개체) + '</span>' : '') +
+          '<span class="spacer"></span><b>' + money(p.금액) + '원</b></div>' +
+          '<div class="muted">정가 ' + money(p.정가합계) + ' · 할인 ' + money(p.할인액) + '원</div>' +
+          payItemsHtml(p.항목) + '</div>';
+      });
+    }
+
+    html += '<div class="muted" style="margin:10px 0 2px">보호자 상담 채팅</div>';
+    if (!d.chat.messages.length) html += '<div class="empty">아직 대화가 없습니다. <a href="#/chat?room=' + esc(d.chat.room_id) + '">첫 메시지 보내기</a></div>';
+    else {
+      html += '<div class="ow-chat">' + d.chat.messages.slice(-4).map(function (m) {
+        return '<div class="cm-line' + (m.내가보냄 ? ' mine' : '') + '"><b>' + esc(m.보낸이) + '</b> ' + esc(m.본문 || '[' + (m.카드 && m.카드.title || '카드') + ']') + '</div>';
+      }).join('') + '</div>';
+    }
+
+    if (d.consents.length) {
+      html += '<div class="muted" style="margin:10px 0 2px">미용 동의서</div><div class="row">' +
+        d.consents.map(function (c) { return '<span class="chip ok">' + esc(c.개체) + ' · ' + esc(c.서명자명 || '') + ' · ' + esc(String(c.서명시각 || c.날짜).substring(0, 10)) + '</span>'; }).join('') + '</div>';
+    }
+
+    html += '<div class="row" style="margin-top:10px"><button class="btn sm primary" id="owLink">펫코노트 링크</button>' +
+      '<button class="btn sm" id="owStore">스토어 추천 새로고침</button>' +
+      '<a class="btn sm" href="#/cart">장바구니</a></div></div>';
+    box.outerHTML = '<div id="owAct">' + html + '</div>';
+    var kk = document.querySelector('#owKakao');
+    if (kk) kk.onclick = function () { v161KakaoImportModal(ownerId, ''); };
+    var lk = document.querySelector('#owLink');
+    if (lk) lk.onclick = function () {
+      guard(api('guardian_link', { owner_id: ownerId })).then(function (r) {
+        modal('<h3>펫코노트 링크</h3><div class="muted">' + esc(r.owner_id) + '</div>' +
+          '<textarea rows="3" style="width:100%" id="owLinkTxt" readonly>' + esc(r.url) + '</textarea>' +
+          '<div class="muted">보호자에게 보내면 알림장·스토어·채팅이 열립니다.</div>' +
+          '<div class="foot"><button class="btn" id="owLinkX">닫기</button></div>');
+        var x = document.querySelector('#owLinkX'); if (x) x.onclick = closeModal;
+      });
+    };
+    var st = document.querySelector('#owStore');
+    if (st) st.onclick = function () { v161Weather(true).then(function (w) { v161OwnerActivity(ownerId, dogId); }); };
+  }).catch(function (e) { toast(e.message || '활동을 불러오지 못했습니다'); });
+}
+
+function storeChip(t) {
+  var cls = t === '구매' ? 'ok' : (t === '장바구니' ? 'warn' : 'mini');
+  return '<span class="chip ' + cls + '">' + esc(t) + '</span>';
+}
+
+/* ---------------- 카톡 대화내역 가져오기 ---------------- */
+
+function v161KakaoImportModal(ownerId, dogId) {
+  KAK = { ownerId: ownerId, dogId: dogId, items: [], previews: [], results: [] };
+  var html = '<h3>💬 카톡 대화내역 가져오기</h3>' +
+    '<div class="muted">카카오톡 [대화 내보내기] .txt 파일을 <b>여러 개 한 번에</b> 선택할 수 있습니다. 파일마다 대화상대를 자동 인식해 보호자를 매칭합니다.</div>' +
+    '<label class="f"><span class="l">.txt 파일 (여러 개 선택 가능)</span><input type="file" id="kiFile" accept=".txt,text/plain" multiple></label>' +
+    '<label class="f"><span class="l">또는 붙여넣기</span><textarea id="kiText" rows="4" placeholder="○○○ 님과 카카오톡 대화\n--------------- 2026년 3월 5일 화요일 ---------------\n오후 2:33, 김서연 : 안녕하세요"></textarea></label>' +
+    '<div id="kiPreview" class="muted"></div>' +
+    '<div class="foot"><button class="btn" id="kiX">닫기</button><button class="btn" id="kiParse">미리보기</button>' +
+    '<button class="btn primary" id="kiGo">일괄 저장</button></div>';
+  modal(html);
+  var x = document.querySelector('#kiX'); if (x) x.onclick = closeModal;
+  var file = document.querySelector('#kiFile');
+  if (file) file.onchange = function () { v161KakaoReadFiles(file.files); };
+  var pv = document.querySelector('#kiParse');
+  if (pv) pv.onclick = function () {
+    var ta = document.querySelector('#kiText');
+    if (ta && ta.value.trim()) { KAK.items.push({ name: '붙여넣기', text: ta.value }); ta.value = ''; }
+    v161KakaoPreviewAll();
+  };
+  var go = document.querySelector('#kiGo');
+  if (go) go.onclick = function () {
+    var ta2 = document.querySelector('#kiText');
+    if (ta2 && ta2.value.trim()) { KAK.items.push({ name: '붙여넣기', text: ta2.value }); ta2.value = ''; }
+    v161KakaoSaveAll();
+  };
+}
+
+var KAK = { ownerId: '', dogId: '', items: [], previews: [], results: [] };
+
+function v161KakaoReadFiles(list) {
+  if (!list || !list.length) return;
+  var i = 0;
+  function next() {
+    if (i >= list.length) { v161KakaoPreviewAll(); return; }
+    var f = list[i++];
+    var fr = new FileReader();
+    fr.onload = function () { KAK.items.push({ name: f.name || ('kakao' + KAK.items.length + '.txt'), text: String(fr.result || '') }); next(); };
+    fr.onerror = function () { next(); };
+    fr.readAsText(f, 'utf-8');
+  }
+  next();
+}
+
+function v161KakaoPreviewAll() {
+  var box = document.querySelector('#kiPreview');
+  if (!KAK.items.length) { if (box) box.textContent = '파일을 선택하거나 내용을 붙여넣어 주세요.'; return; }
+  if (box) box.innerHTML = '<div class="muted">대화상대 확인 중…</div>';
+  KAK.previews = [];
+  var i = 0;
+  function next() {
+    if (i >= KAK.items.length) { v161KakaoPaintPreview(); return; }
+    var it = KAK.items[i++];
+    guard(api('kakao_parse', { text: it.text })).then(function (r) {
+      KAK.previews.push({ name: it.name, text: it.text, p: r || {} });
+      next();
+    }).catch(function () { KAK.previews.push({ name: it.name, text: it.text, p: { count: 0, error: '파싱 실패' } }); next(); });
+  }
+  next();
+}
+
+function v161KakaoPaintPreview() {
+  var box = document.querySelector('#kiPreview');
+  if (!box) return;
+  if (!KAK.previews.length) { box.textContent = '미리보기 결과가 없습니다.'; return; }
+  var html = '<div class="muted" style="margin:8px 0 4px">' + KAK.previews.length + '개 파일 · 자동 매칭 결과</div>';
+  KAK.previews.forEach(function (pv, idx) {
+    var p = pv.p || {};
+    var kinds = [];
+    for (var k in (p.kinds || {})) if (p.kinds.hasOwnProperty(k)) kinds.push(k + ' ' + p.kinds[k]);
+    html += '<div class="gp-row"><div class="row"><b>' + esc(pv.name) + '</b>' +
+      '<span class="chip mini">' + (p.count || 0) + '건</span>' +
+      (p.counterpart ? '<span class="chip">' + esc(p.counterpart) + '</span>' : '<span class="chip warn">대화상대 미확인</span>') +
+      '<span class="spacer"></span><span class="muted">' + esc(p.from || '') + ' ~ ' + esc(p.to || '') + '</span></div>' +
+      '<div class="muted">' + (kinds.length ? '발송 정보: ' + esc(kinds.join(', ')) + ' · ' : '') +
+      (p.matched ? '→ <b>' + esc(p.matched.이름) + '</b> 보호자 자동 매칭' : '→ 보호자를 직접 선택하세요') + '</div>' +
+      (KAK.ownerId || p.matched ? '' :
+        '<label class="f"><span class="l">보호자 연결</span><select data-kaksel="' + idx + '"><option value="">선택</option>' +
+        (p.candidates || []).map(function (c) { return '<option value="' + esc(c.owner_id) + '">' + esc(c.이름) + ' · ' + esc(c.match) + '</option>'; }).join('') +
+        '</select></label>') +
+      '</div>';
+  });
+  box.innerHTML = html;
+  if (!KAK.ownerId) {
+    var sels = document.querySelectorAll('[data-kaksel]');
+    for (var i = 0; i < sels.length; i++) {
+      sels[i].onchange = function () {
+        var idx = Number(this.getAttribute('data-kaksel'));
+        if (KAK.previews[idx]) KAK.previews[idx].selected = this.value;
+      };
+    }
+  }
+}
+
+function v161KakaoSaveAll() {
+  if (!KAK.previews.length && KAK.items.length) { v161KakaoPreviewAll(); setTimeout(v161KakaoSaveAll, 300); return; }
+  if (!KAK.previews.length) { toast('먼저 파일을 선택하거나 내용을 붙여넣어 주세요'); return; }
+  var added = 0, skipped = 0, need = [];
+  var i = 0;
+  function next() {
+    if (i >= KAK.previews.length) {
+      var msg = '카톡 ' + added + '건 저장' + (skipped ? ' · 중복 ' + skipped + '건' : '');
+      if (need.length) msg += ' · 보호자 미연결 ' + need.length + '개';
+      closeModal();
+      toast(msg, 3600);
+      if (location.hash.indexOf('#/owners/') === 0) v161OwnerActivity(KAK.ownerId || '', '');
+      else if (location.hash.indexOf('#/dogs/') === 0) route();
+      return;
+    }
+    var pv = KAK.previews[i++];
+    var p = pv.p || {};
+    var oid = KAK.ownerId || pv.selected || (p.matched && p.matched.owner_id) || '';
+    if (!oid) { need.push(pv.name); next(); return; }
+    guard(api('kakao_import', { owner_id: oid, dog_id: KAK.dogId || '', text: pv.text, filename: pv.name }))
+      .then(function (r) {
+        if (r && r.needs_owner) need.push(pv.name);
+        else { added += (r.added || 0); skipped += (r.skipped || 0); }
+        next();
+      }).catch(function (e) { KAK.results.push({ name: pv.name, error: e.message }); next(); });
+  }
+  next();
+}
+
+/* 개체 화면 — 견주 활동/스토어 링크 */
+function v161DogView(id) {
+  viewDog(id);
+  var v = $('#view');
+  if (v && v.insertAdjacentHTML) v.insertAdjacentHTML('beforeend', '<div id="dogAct"></div>');
+  api('dog', { id: id }).then(function (d) {
+    if (!d || !d.dog) return;
+    var ownerId = d.dog.owner_id;
+    api('owner_activity', { owner_id: ownerId }).then(function (a) {
+      var box = document.querySelector('#dogAct');
+      if (!box) return;
+      var mine = (a.store || []).filter(function (s) { return s.dog_id === id; });
+      var vdog = (a.vouchers || []).filter(function (x) { return x.dog_id === id && x.상태 === '사용중'; });
+      var cd = (a.coupons || []).filter(function (x) { return x.상태 === '발행'; });
+      var pdog = (a.pays || []).filter(function (p) { return p.dog_id === id; });
+      var html = '<div class="card"><div class="card-t"><span class="dot"></span>이 아이 바우처·쿠폰·결제</div>' +
+        '<div class="row"><a class="btn sm" href="#/owners/' + esc(ownerId) + '">견주 상세</a>' +
+        '<a class="btn sm" href="#/chat?room=' + esc(a.chat.room_id) + '">보호자 채팅</a>' +
+        '<a class="btn sm" href="#/cart">장바구니</a>' +
+        '<a class="btn sm" href="#/voucher">바우처</a>' +
+        '<button class="btn sm primary" id="dogKakao">💬 카톡 가져오기</button>' +
+        '<span class="spacer"></span><span class="muted">스토어 ' + mine.length + '건 · 동의서 ' + (a.consents || []).filter(function (c) { return c.dog_id === id; }).length + '건</span></div>' +
+        '<div class="row" style="margin-top:6px">' +
+        (vdog.length ? vdog.map(function (v) { return '<span class="chip ' + (v.경고 ? 'warn' : 'ok') + '">' + esc(v.서비스) + ' ' + v.잔여 + '/' + v.총횟수 + '회</span>'; }).join('') : '<span class="muted">바우처 없음</span>') +
+        (cd.length ? cd.map(function (c) { return '<span class="chip ok">🏷 ' + esc(c.명칭) + ' ' + esc(c.할인표시) + '</span>'; }).join('') : '') + '</div>';
+      if (mine.length) {
+        html += '<div class="row" style="margin-top:8px">' + mine.slice(0, 6).map(function (s) {
+          return '<span class="chip mini">' + esc(s.유형) + ' · ' + esc(s.품목명 || s.sku) + '</span>';
+        }).join('') + '</div>';
+      } else html += '<div class="muted" style="margin-top:6px">아직 스토어 활동이 없습니다.</div>';
+      if (pdog.length) {
+        html += '<div class="muted" style="margin:8px 0 2px">결제 내역 (항목별)</div>';
+        pdog.slice(0, 3).forEach(function (p) {
+          html += '<div class="gp-row"><div class="row"><b>' + esc(String(p.결제시각).substring(0, 16)) + '</b>' +
+            '<span class="chip mini">' + esc(p.결제수단) + '</span><span class="spacer"></span><b>' + money(p.금액) + '원</b></div>' +
+            '<div class="muted">정가 ' + money(p.정가합계) + ' · 할인 ' + money(p.할인액) + '원</div>' + payItemsHtml(p.항목) + '</div>';
+        });
+      }
+      var kk2 = (a.kakao || []).filter(function (k) { return !k.dog_id || k.dog_id === id; });
+      if (kk2.length) html += '<div class="muted" style="margin:8px 0 2px">카톡 이력</div><div class="ow-chat">' + kk2.slice(0, 4).map(function (k) {
+        return '<div class="cm-line"><span class="muted">' + esc(k.날짜 + ' ' + k.시각 + ' · ' + k.발신자) + '</span> ' + esc(String(k.내용 || '').substring(0, 60)) + '</div>';
+      }).join('') + '</div>';
+      html += '</div>';
+      box.innerHTML = html;
+      var bk = document.querySelector('#dogKakao');
+      if (bk) bk.onclick = function () { v161KakaoImportModal(ownerId, id); };
+    }).catch(function () { });
+  }).catch(function () { });
+}
+
+/* 장바구니 — 보호자 묶음마다 [견주 상세] 링크 */
+function v161CartWrap() {
+  viewCart();
+  setTimeout(function () {
+    if ((location.hash || '').indexOf('#/cart') !== 0) return;
+    var body = document.querySelector('#cartBody');
+    if (!body) return;
+    var obs = null;
+    try {
+      if (typeof MutationObserver !== 'undefined') {
+        obs = new MutationObserver(function () { v161CartLinks(); });
+        obs.observe(body, { childList: true, subtree: true });
+      }
+    } catch (e) { obs = null; }
+    setTimeout(v161CartLinks, 300);
+  }, 0);
+}
+
+function v161CartLinks() {
+  var pays = document.querySelectorAll('[data-pay]');
+  for (var i = 0; i < pays.length; i++) {
+    var btn = pays[i], oid = btn.getAttribute('data-pay');
+    var card = btn.closest ? btn.closest('.card') : null;
+    if (!card || !oid) continue;
+    if (card.querySelector('[data-owlink]')) continue;
+    var a = document.createElement('a');
+    a.className = 'btn sm';
+    a.setAttribute('data-owlink', oid);
+    a.setAttribute('href', '#/owners/' + oid);
+    a.textContent = '견주 상세';
+    if (btn.parentNode) btn.parentNode.insertBefore(a, btn);
+  }
+}
+
+/* 재고 화면 — PB/콜라보 배지 */
+function v161InventoryWrap() {
+  viewInventory();
+  setTimeout(function () {
+    if ((location.hash || '').indexOf('#/inventory') !== 0) return;
+    var head = document.querySelector('#view .page-h');
+    if (!head || document.querySelector('#invPb')) return;
+    api('pb_list', {}).then(function (d) {
+      var items = (d && d.items) || [];
+      var html = '<div class="card" id="invPb"><div class="card-t"><span class="dot"></span>PB · 온라인 콜라보' +
+        '<span class="spacer"></span><a class="btn sm" href="#/master?table=sku">상품 등록/수정</a></div>';
+      if (!items.length) html += '<div class="muted">아직 PB·콜라보 상품이 없습니다. 마스터에서 구분을 지정해 등록하세요.</div>';
+      else html += '<div class="row">' + items.slice(0, 12).map(function (x) {
+        return '<span class="chip ' + (x.구분 === '온라인 콜라보' ? 'warn' : 'ok') + '">' + esc(x.구분) + ' · ' + esc(x.품목명) + (x.협업브랜드 ? ' · ' + esc(x.협업브랜드) : '') + '</span>';
+      }).join('') + '</div></div>';
+      head.insertAdjacentHTML('afterend', html);
+    }).catch(function () { });
+  }, 0);
+}
+
+(function () {
+  for (var i = 0; i < routes.length; i++) {
+    var src = String(routes[i][0]);
+    if (src.indexOf('#\\/master') >= 0) routes[i][1] = v161MasterView;
+    if (src.indexOf('#\\/owners\\/([^/]+)\\/?$') >= 0 && src.indexOf('edit') < 0) routes[i][1] = v161OwnerView;
+    if (src.indexOf('#\\/dogs\\/([^/]+)\\/?$') >= 0 && src.indexOf('edit') < 0) routes[i][1] = v161DogView;
+    if (src.indexOf('#\\/cart') >= 0) routes[i][1] = v161CartWrap;
+    if (src.indexOf('#\\/inventory') >= 0) routes[i][1] = v161InventoryWrap;
+  }
+})();
+
+/* ============================================================
+ * v1.6.1 프론트 (G) — 바우처(회차권) · 인앱 쿠폰 · 결제 항목 상세
+ * ============================================================ */
+
+var VC = { dogId: '', service: '', vouchers: [], coupons: [] };
+
+/* ---------------- 바우처 화면 ---------------- */
+
+function viewVoucher() {
+  var v = $('#view');
+  v.innerHTML = pageHead('바우처 · 회차권', '개체별 서비스 횟수 · 잔여 · 만료 · 차감/재결제',
+    '<button class="btn sm primary" id="vcAdd">+ 바우처 발행</button><a class="btn sm" href="#/manual#manual-voucher">사용법</a>') +
+    '<div class="row" style="margin-bottom:8px"><select id="vcDog" style="max-width:220px"><option value="">전체 아이</option></select>' +
+    '<span id="vcSvc" class="row" style="gap:4px"></span><span class="spacer"></span><span class="muted" id="vcSum"></span></div>' +
+    '<div id="vcBody" class="empty">불러오는 중…</div>';
+  api('dogs', {}).then(function (d) {
+    var dogs = (d && (d.dogs || d.items)) || [];
+    var sel = document.querySelector('#vcDog');
+    if (sel) {
+      sel.innerHTML = '<option value="">전체 아이</option>' + dogs.map(function (x) {
+        return '<option value="' + esc(x.dog_id || x.id) + '">' + esc(x.이름 || x.dog_id) + '</option>';
+      }).join('');
+      sel.onchange = function () { VC.dogId = this.value; v161VoucherLoad(); };
+    }
+  });
+  var add = document.querySelector('#vcAdd');
+  if (add) add.onclick = function () { v161VoucherModal(null); };
+  v161VoucherLoad();
+}
+
+function v161VoucherLoad() {
+  api('voucher_list', { dog_id: VC.dogId, 서비스: VC.service }).then(function (d) {
+    VC.vouchers = d.items || [];
+    var sum = document.querySelector('#vcSum');
+    if (sum) sum.textContent = '사용중 ' + VC.vouchers.filter(function (x) { return x.상태 === '사용중'; }).length + '건 · 잔여 ' + d.잔여합계 + '회 · 경고 ' + d.경고;
+    var svc = document.querySelector('#vcSvc');
+    if (svc) {
+      svc.innerHTML = ['', '유치원', '호텔', '펫살롱', '재활', '픽드랍'].map(function (s) {
+        return '<button class="btn sm' + ((VC.service || '') === s ? ' primary' : '') + '" data-vsvc="' + esc(s) + '">' + esc(s || '전체') + '</button>';
+      }).join('');
+      var bs = document.querySelectorAll('[data-vsvc]');
+      for (var i = 0; i < bs.length; i++) bs[i].onclick = function () { VC.service = this.getAttribute('data-vsvc'); v161VoucherLoad(); };
+    }
+    var box = document.querySelector('#vcBody');
+    if (!box) return;
+    if (!VC.vouchers.length) { box.outerHTML = '<div id="vcBody"><div class="empty">등록된 바우처가 없습니다. [+ 바우처 발행]으로 시작하세요.</div></div>'; return; }
+    var html = '<div class="grid g3">';
+    VC.vouchers.forEach(function (x) {
+      var pct = x.총횟수 ? Math.round(x.잔여 / x.총횟수 * 100) : 0;
+      var chip = x.상태 === '사용중' ? (x.경고 ? 'warn' : 'ok') : (x.상태 === '만료' ? 'bad' : 'mini');
+      html += '<div class="card vc-card"><div class="card-t"><span class="dot"></span>' + esc(x.개체) + ' · ' + esc(x.서비스) +
+        '<span class="spacer"></span><span class="chip ' + chip + '">' + esc(x.상태) + '</span></div>' +
+        '<div class="vc-nums"><b>' + x.잔여 + '</b><span class="muted"> / ' + x.총횟수 + '회</span>' +
+        (x.경고 ? '<span class="chip bad">잔여 ' + x.잔여 + '회 — 재결제 필요</span>' : '') +
+        (x.만료임박 ? '<span class="chip warn">만료 ' + x.남은일 + '일 전</span>' : '') + '</div>' +
+        '<div class="vc-bar"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="muted">사용 ' + x.사용횟수 + '회 · ' + esc(x.시작일) + ' ~ ' + esc(x.만료일 || '제한 없음') + '</div>' +
+        (x.메모 ? '<div class="muted">' + esc(x.메모) + '</div>' : '') +
+        '<div class="row" style="margin-top:8px">' +
+        (x.상태 === '사용중' ? '<button class="btn sm primary" data-vuse="' + esc(x.voucher_id) + '">바우처 차감</button>' : '') +
+        '<button class="btn sm" data-vedit="' + esc(x.voucher_id) + '">수정</button>' +
+        '<button class="btn sm" data-vrebuy="' + esc(x.dog_id) + '" data-vsvc2="' + esc(x.서비스) + '">재결제 담기</button>' +
+        '<a class="btn sm ghost" href="#/owners/' + esc(x.owner_id) + '">견주</a></div></div>';
+    });
+    html += '</div>';
+    box.outerHTML = '<div id="vcBody">' + html + '</div>';
+    var us = document.querySelectorAll('[data-vuse]');
+    for (var u = 0; u < us.length; u++) {
+      us[u].onclick = function () { v161VoucherRedeem(this.getAttribute('data-vuse')); };
+    }
+    var ed = document.querySelectorAll('[data-vedit]');
+    for (var e = 0; e < ed.length; e++) {
+      ed[e].onclick = function () {
+        var id = this.getAttribute('data-vedit'), hit = null;
+        VC.vouchers.forEach(function (x) { if (x.voucher_id === id) hit = x; });
+        v161VoucherModal(hit);
+      };
+    }
+    var rb = document.querySelectorAll('[data-vrebuy]');
+    for (var r = 0; r < rb.length; r++) {
+      rb[r].onclick = function () { v161VoucherRebuy(this.getAttribute('data-vrebuy'), this.getAttribute('data-vsvc2')); };
+    }
+  }).catch(function (e) {
+    var box = document.querySelector('#vcBody');
+    if (box) box.outerHTML = '<div id="vcBody"><div class="empty">' + esc(e.message) + '</div></div>';
+  });
+}
+
+function v161VoucherRedeem(id) {
+  modal('<h3>바우처 차감</h3><div class="muted">오늘 이용분으로 차감하고 장바구니에 회차차감 기록을 남깁니다.</div>' +
+    '<div class="foot"><button class="btn" id="vrX">취소</button><button class="btn primary" id="vrGo">차감</button></div>');
+  var x = document.querySelector('#vrX'); if (x) x.onclick = closeModal;
+  var go = document.querySelector('#vrGo');
+  if (go) go.onclick = function () {
+    guard(api('voucher_redeem', { voucher_id: id })).then(function (r) {
+      closeModal();
+      toast(r.개체 + ' ' + r.서비스 + ' 차감 · 잔여 ' + r.잔여 + '회' + (r.경고 ? ' (재결제 필요)' : ''));
+      v161VoucherLoad();
+    });
+  };
+}
+
+function v161VoucherModal(row) {
+  api('dogs', {}).then(function (d) {
+    var dogs = (d && (d.dogs || d.items)) || [];
+    var html = '<h3>' + (row ? '바우처 수정' : '바우처 발행') + '</h3>' +
+      '<label class="f"><span class="l">아이</span><select id="vmDog">' + dogs.map(function (x) {
+        return '<option value="' + esc(x.dog_id || x.id) + '"' + (row && row.dog_id === (x.dog_id || x.id) ? ' selected' : '') + '>' + esc(x.이름 || x.dog_id) + '</option>';
+      }).join('') + '</select></label>' +
+      '<div class="grid g2"><label class="f"><span class="l">서비스</span><select id="vmSvc">' +
+      ['유치원', '호텔', '펫살롱', '재활', '픽드랍'].map(function (s) { return '<option' + (row && row.서비스 === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') +
+      '</select></label><label class="f"><span class="l">총 횟수</span><input type="number" id="vmTotal" min="1" value="' + (row ? row.총횟수 : 10) + '"></label></div>' +
+      '<div class="grid g2"><label class="f"><span class="l">사용 횟수</span><input type="number" id="vmUsed" min="0" value="' + (row ? row.사용횟수 : 0) + '"></label>' +
+      '<label class="f"><span class="l">상태</span><select id="vmStatus">' + ['사용중', '소진', '만료', '취소'].map(function (s) { return '<option' + (row && row.상태 === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label></div>' +
+      '<div class="grid g2"><label class="f"><span class="l">시작일</span><input type="date" id="vmStart" value="' + (row ? row.시작일 : todayStr()) + '"></label>' +
+      '<label class="f"><span class="l">만료일</span><input type="date" id="vmEnd" value="' + (row ? row.만료일 : addDays(todayStr(), 180)) + '"></label></div>' +
+      '<label class="f"><span class="l">메모</span><input type="text" id="vmMemo" value="' + esc(row ? row.메모 : '') + '"></label>' +
+      '<div class="foot"><button class="btn" id="vmX">닫기</button><button class="btn primary" id="vmGo">저장</button></div>';
+    modal(html);
+    var x = document.querySelector('#vmX'); if (x) x.onclick = closeModal;
+    var go = document.querySelector('#vmGo');
+    if (go) go.onclick = function () {
+      guard(api('voucher_save', {
+        voucher_id: row ? row.voucher_id : '', dog_id: document.querySelector('#vmDog').value,
+        서비스: document.querySelector('#vmSvc').value, 총횟수: document.querySelector('#vmTotal').value,
+        사용횟수: document.querySelector('#vmUsed').value, 상태: document.querySelector('#vmStatus').value,
+        시작일: document.querySelector('#vmStart').value, 만료일: document.querySelector('#vmEnd').value,
+        메모: document.querySelector('#vmMemo').value
+      })).then(function (r) { closeModal(); toast('저장했습니다 · 잔여 ' + r.잔여 + '회'); v161VoucherLoad(); });
+    };
+  });
+}
+
+function v161VoucherRebuy(dogId, service) {
+  api('voucher_suggest', { dog_id: dogId }).then(function (d) {
+    var item = null;
+    (d.items || []).forEach(function (x) { if (x.서비스 === service) item = x; });
+    var price = item && item.재결제단가 ? item.재결제단가 : 0;
+    if (!price) { toast('가격표에 ' + service + ' 단가가 없습니다. #/master 에서 먼저 등록하세요.'); return; }
+    guard(api('cart_add', { dog_id: dogId, 구분: '서비스', 항목명: service + ' 회차권(재결제)', 정가: price, 수량: 1, memo: '바우처 재결제' }))
+      .then(function () { toast(service + ' 회차권을 장바구니에 담았습니다 · ' + money(price) + '원'); });
+  });
+}
+
+/* ---------------- 쿠폰 화면 ---------------- */
+
+function viewCoupon() {
+  var v = $('#view');
+  v.innerHTML = pageHead('인앱 쿠폰', '발행 즉시 펫코노트 쿠폰함에 노출 · 통합결제에서 원클릭 적용',
+    '<button class="btn sm primary" id="cpIssue">+ 쿠폰 발행</button><a class="btn sm" href="#/manual#manual-voucher">사용법</a>') +
+    '<div id="cpBody" class="empty">불러오는 중…</div>';
+  var b = document.querySelector('#cpIssue');
+  if (b) b.onclick = v161CouponModal;
+  api('coupon_list', {}).then(function (d) {
+    VC.coupons = d.items || [];
+    var box = document.querySelector('#cpBody');
+    if (!box) return;
+    var html = '<div class="grid g4" style="margin-bottom:10px">' + stat('전체', d.total) + stat('사용가능', d.사용가능) +
+      stat('사용', VC.coupons.filter(function (x) { return x.상태 === '사용'; }).length) +
+      stat('만료', VC.coupons.filter(function (x) { return x.상태 === '만료'; }).length) + '</div>';
+    html += '<div class="card"><div class="card-t"><span class="dot"></span>쿠폰 목록</div>';
+    if (!VC.coupons.length) html += '<div class="empty">발행된 쿠폰이 없습니다.</div>';
+    else {
+      html += '<table><thead><tr><th>코드</th><th>명칭</th><th>할인</th><th>대상</th><th>범위</th><th>기간</th><th>상태</th><th></th></tr></thead><tbody>';
+      VC.coupons.forEach(function (c) {
+        var chip = c.상태 === '발행' ? 'ok' : (c.상태 === '사용' ? 'mini' : 'bad');
+        html += '<tr><td><b>' + esc(c.코드) + '</b></td><td>' + esc(c.명칭) + '</td><td>' + esc(c.할인표시) + '</td>' +
+          '<td>' + esc(c.대상유형 === '보호자' ? '보호자 ' + c.대상id : '전체') + '</td><td>' + esc(c.적용범위) + '</td>' +
+          '<td class="muted">' + esc(c.시작일) + '~' + esc(c.만료일) + '</td>' +
+          '<td><span class="chip ' + chip + '">' + esc(c.상태) + '</span></td>' +
+          '<td><button class="btn sm" data-cpcopy="' + esc(c.코드) + '">코드 복사</button></td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+    html += '</div>';
+    box.outerHTML = '<div id="cpBody">' + html + '</div>';
+    var bs = document.querySelectorAll('[data-cpcopy]');
+    for (var i = 0; i < bs.length; i++) {
+      bs[i].onclick = function () {
+        var code = this.getAttribute('data-cpcopy');
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code);
+        } catch (e) { }
+        modal('<h3>쿠폰 코드</h3><div class="muted">보호자에게 이 코드를 알려 주세요. 펫코노트 쿠폰함에도 함께 표시됩니다.</div>' +
+          '<div class="cp-code">' + esc(code) + '</div><div class="foot"><button class="btn primary" id="ccx">확인</button></div>');
+        var x = document.querySelector('#ccx'); if (x) x.onclick = closeModal;
+      };
+    }
+  }).catch(function (e) {
+    var box = document.querySelector('#cpBody');
+    if (box) box.outerHTML = '<div id="cpBody"><div class="empty">' + esc(e.message) + '</div></div>';
+  });
+}
+
+function v161CouponModal() {
+  api('owners', {}).then(function (d) {
+    var owners = (d && (d.owners || d.items)) || [];
+    var html = '<h3>쿠폰 발행</h3>' +
+      '<label class="f"><span class="l">명칭</span><input id="ciName" type="text" placeholder="예: 겨울 감사 5,000원 할인"></label>' +
+      '<div class="grid g2"><label class="f"><span class="l">코드(비우면 자동)</span><input id="ciCode" type="text" placeholder="PK..."></label>' +
+      '<label class="f"><span class="l">할인유형</span><select id="ciType"><option value="정액">정액(원)</option><option value="정률">정률(%)</option></select></label></div>' +
+      '<div class="grid g2"><label class="f"><span class="l">할인값</span><input id="ciValue" type="number" min="1" value="5000"></label>' +
+      '<label class="f"><span class="l">적용범위</span><select id="ciScope">' + ['전체', '서비스', '스토어'].map(function (s) { return '<option>' + s + '</option>'; }).join('') + '</select></label></div>' +
+      '<div class="grid g2"><label class="f"><span class="l">대상</span><select id="ciTarget"><option value="전체">전체 보호자</option><option value="보호자">특정 보호자</option></select></label>' +
+      '<label class="f"><span class="l">보호자</span><select id="ciOwner"><option value="">(대상=특정일 때)</option>' +
+      owners.map(function (o) { return '<option value="' + esc(o.owner_id || o.id) + '">' + esc(o.이름 || o.owner_id) + ' · ' + esc(o.연락처 || '') + '</option>'; }).join('') +
+      '</select></label></div>' +
+      '<div class="grid g2"><label class="f"><span class="l">시작일</span><input type="date" id="ciStart" value="' + todayStr() + '"></label>' +
+      '<label class="f"><span class="l">만료일</span><input type="date" id="ciEnd" value="' + addDays(todayStr(), 30) + '"></label></div>' +
+      '<label class="f"><span class="l">메모</span><input id="ciMemo" type="text"></label>' +
+      '<div class="foot"><button class="btn" id="ciX">닫기</button><button class="btn primary" id="ciGo">발행 · 펫코노트 노출</button></div>';
+    modal(html);
+    var x = document.querySelector('#ciX'); if (x) x.onclick = closeModal;
+    var go = document.querySelector('#ciGo');
+    if (go) go.onclick = function () {
+      var target = document.querySelector('#ciTarget').value;
+      guard(api('coupon_issue', {
+        명칭: document.querySelector('#ciName').value, 코드: document.querySelector('#ciCode').value,
+        할인유형: document.querySelector('#ciType').value, 할인값: document.querySelector('#ciValue').value,
+        적용범위: document.querySelector('#ciScope').value, 대상유형: target,
+        대상id: target === '보호자' ? document.querySelector('#ciOwner').value : '',
+        시작일: document.querySelector('#ciStart').value, 만료일: document.querySelector('#ciEnd').value,
+        메모: document.querySelector('#ciMemo').value
+      })).then(function (r) {
+        closeModal(); toast('쿠폰 ' + r.코드 + ' 발행 · ' + r.할인표시);
+        viewCoupon();
+      });
+    };
+  });
+}
+
+/* ---------------- 결제 항목 상세 렌더(공용) ---------------- */
+
+function payItemsHtml(items) {
+  if (!items || !items.length) return '';
+  var html = '<table class="pay-items"><thead><tr><th>구분</th><th>항목</th><th>수량</th><th>정가</th><th>할인</th><th>실결제</th></tr></thead><tbody>';
+  items.forEach(function (l) {
+    html += '<tr><td>' + esc(l.구분) + (l.바우처 ? '<span class="chip mini">바우처</span>' : '') + '</td>' +
+      '<td>' + esc(l.항목명) + (l.sku ? '<div class="muted">' + esc(l.sku) + '</div>' : '') + '</td>' +
+      '<td>' + l.수량 + '</td><td>' + money(l.정가) + '</td>' +
+      '<td>' + (l.할인 ? '-' + money(l.할인) + (l.할인사유 ? '<div class="muted">' + esc(l.할인사유) + '</div>' : '') : '-') + '</td>' +
+      '<td><b>' + money(l.금액) + '</b></td></tr>';
+  });
+  html += '</tbody></table>';
+  return html;
+}
+
+/* 라우트 · 메뉴 */
+routes.push([/^#\/voucher\/?$/, viewVoucher, 'voucher']);
+routes.push([/^#\/coupon\/?$/, viewCoupon, 'coupon']);
+(function () {
+  var side = document.querySelector('#side');
+  if (!side) return;
+  var groups = side.querySelectorAll('.side-group');
+  if (groups[3]) groups[3].insertAdjacentHTML('beforeend',
+    '<a href="#/voucher" data-nav="voucher">🎟 바우처·회차권</a><a href="#/coupon" data-nav="coupon">🏷 인앱 쿠폰</a>');
+})();
+
+/* ===== v1.6.1 END ===== */

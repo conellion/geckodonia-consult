@@ -517,3 +517,188 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--pink);border-col
   .pd-map{height:320px}
   .pd-stop-act{max-width:120px}
 }
+
+/* =====================================================================
+ * v1.6.1 — 알림·채팅·설명서·출퇴근 위젯·PB 스토어·촬영/편집·운행 내비
+ * ===================================================================== */
+
+/* 헤더 알림 종 */
+.hdr-bell{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:999px;width:34px;height:34px;position:relative;display:flex;align-items:center;justify-content:center}
+.bell-i{font-size:15px;line-height:1}
+.bell-badge{position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#FFD400;color:#3A2B00;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid var(--red)}
+.hdr-right{gap:8px}
+
+/* 알림 드로어 */
+.nf-list{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto;margin-top:4px}
+.nf-item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;background:#fff}
+.nf-item.unread{background:var(--pink-2);border-color:#F3C7D4}
+.nf-head{display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:2px}
+.nf-head b{color:var(--ink-strong)}
+
+/* 채팅 */
+.chat-wrap{display:grid;grid-template-columns:280px 1fr;gap:12px;min-height:420px}
+.chat-rooms{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:8px;overflow:auto;max-height:70vh}
+.chat-room{display:flex;gap:8px;padding:9px;border-radius:10px;cursor:pointer;align-items:center}
+.chat-room:hover{background:var(--pink-2)}
+.chat-room.on{background:var(--pink);}
+.cr-av{width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:16px;flex:0 0 34px}
+.cr-main{min-width:0;flex:1}
+.cr-top{display:flex;gap:6px;align-items:center;font-size:13px}
+.cr-top b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cr-badge{margin-left:auto;background:var(--red);color:#fff;border-radius:999px;font-size:10px;font-weight:700;padding:1px 6px}
+.cr-last{font-size:11px;color:var(--idle);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-thread{background:#fff;border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;min-height:420px;max-height:70vh}
+.ct-head{display:flex;gap:8px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}
+.chat-msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.chat-msg{max-width:82%}
+.chat-msg.mine{align-self:flex-end;text-align:right}
+.cm-who{font-size:11px;color:var(--idle);margin-bottom:2px}
+.cm-bubble{display:inline-block;background:#F6F6F6;border-radius:12px;padding:8px 11px;font-size:14px;text-align:left;white-space:pre-wrap;word-break:break-word}
+.chat-msg.mine .cm-bubble{background:var(--pink);}
+.chat-in{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+.chat-in textarea{flex:1;border:1px solid var(--line);border-radius:10px;padding:9px;font-family:inherit;font-size:14px;resize:none}
+.chat-card{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;margin-bottom:4px;text-align:left;max-width:280px}
+.cmc-img{width:100%;height:110px;object-fit:cover;display:block}
+.cmc-body{padding:9px}
+.gchat{max-height:260px;min-height:90px;border:1px solid var(--line);border-radius:12px;background:#fff}
+
+/* 기능 설명서 */
+.manual-wrap{display:grid;grid-template-columns:250px 1fr;gap:16px;align-items:start}
+.manual-toc{position:sticky;top:70px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:10px;max-height:78vh;overflow:auto}
+.mt-title{font-size:11px;letter-spacing:.1em;color:var(--idle);padding:4px 8px 8px}
+.manual-toc a{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;font-size:13px;color:var(--ink)}
+.manual-toc a:hover,.manual-toc a.on{background:var(--pink-2);color:var(--red);font-weight:700}
+.mt-n{width:18px;height:18px;border-radius:50%;background:var(--pink);color:var(--red);font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex:0 0 18px}
+.manual-body{display:flex;flex-direction:column;gap:12px}
+.manual-sec{scroll-margin-top:76px}
+.ms-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}
+.ms-head h2{font-size:18px}
+.ms-icon{font-size:22px}
+.ms-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ms-box{background:#FAFAFA;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;line-height:1.6}
+.ms-lb{font-size:11px;font-weight:800;color:var(--red);letter-spacing:.04em;margin-bottom:4px}
+.ms-box ol{margin:0;padding-left:18px}
+.ver-badge{background:var(--ink-strong);color:#fff;font-weight:800}
+.chg-row{display:grid;grid-template-columns:64px 92px 1fr;gap:8px;align-items:start;padding:8px 0;border-top:1px dashed var(--line);font-size:12px}
+.chg-row.on{background:var(--pink-2);border-radius:8px;padding:8px}
+.chg-v{font-family:'Bebas Neue',Impact,sans-serif;font-size:18px;color:var(--red)}
+.chg-i{display:flex;gap:4px;flex-wrap:wrap}
+
+/* 고객용 가이드 */
+.guide-toc{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.guide-toc a{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:12px}
+.guide-body{max-height:52vh;overflow:auto}
+.guide-sec{border-top:1px dashed var(--line);padding:10px 0;scroll-margin-top:20px}
+.guide-sec h4{margin:0 0 6px;font-size:15px}
+.guide-sec .ms-box{margin-bottom:6px}
+
+/* 출퇴근 위젯 바 */
+.att-bar{position:sticky;top:var(--hdr-h);z-index:55;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.att-in{display:flex;align-items:center;gap:8px;padding:6px 14px;font-size:13px;max-width:1180px;margin:0 auto}
+.att-dot{width:8px;height:8px;border-radius:50%;background:var(--idle)}
+.att-in.working .att-dot{background:var(--ok);box-shadow:0 0 0 4px rgba(14,124,102,.15)}
+.att-in.done .att-dot{background:var(--red)}
+.att-lb{font-weight:800;color:var(--ink-strong)}
+.att-sub{font-size:11px;color:var(--idle)}
+.att-card .chip{margin-right:2px}
+
+/* PB · 스토어 */
+.pb-dog{margin-bottom:10px}
+.pb-dog-t{margin-bottom:6px}
+.pb-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.pb-card{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff;display:flex;flex-direction:column;gap:4px;position:relative;font-size:13px}
+.pb-card img{width:100%;height:100px;object-fit:cover;border-radius:8px}
+.pb-kind{font-size:10px;font-weight:800;color:var(--red);letter-spacing:.03em;display:flex;gap:6px;align-items:center}
+.pb-price{font-size:14px}
+.pb-banner{background:var(--pink-2);border-radius:8px;padding:5px 7px;font-size:11px;color:var(--red)}
+.pb-why{display:flex;gap:3px;flex-wrap:wrap}
+.pb-off{background:var(--red);color:#fff;border-radius:6px;padding:1px 5px;font-size:10px}
+.gstore-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.store-card .pb-kind{justify-content:space-between}
+.gn-tabs{display:flex;gap:6px;margin:6px 0 12px;position:sticky;top:0;z-index:20;background:rgba(250,250,250,.95);padding:6px 0}
+.gn-tabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px;font-size:13px;font-weight:700;color:var(--idle)}
+.gn-tabs button.on{background:var(--red);border-color:var(--red);color:#fff}
+.g-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+
+/* 인앱 촬영 */
+.cap-stage{position:relative;background:#111;border-radius:12px;overflow:hidden;aspect-ratio:4/5;max-height:340px;display:flex;align-items:center;justify-content:center}
+.cap-stage video{width:100%;height:100%;object-fit:cover;filter:brightness(1.05)}
+.cap-hint{position:absolute;inset:auto 8px 8px 8px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;border-radius:8px;padding:6px 8px;text-align:center}
+.cap-drafts{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto}
+.cap-draft{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px}
+.cd-thumb{width:58px;height:72px;border-radius:8px;overflow:hidden;background:#111;flex:0 0 58px}
+.cd-thumb video,.cd-thumb img{width:100%;height:100%;object-fit:cover}
+.cd-main{flex:1;min-width:0;font-size:12px}
+.cd-act{display:flex;flex-direction:column;gap:4px}
+.cap-editor{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ce-prev video,.ce-prev img{width:100%;border-radius:10px;max-height:260px;object-fit:cover;background:#111;filter:brightness(1.05)}
+.ce-ctl .f{margin-bottom:6px}
+.ce-ctl input[type=range]{width:100%}
+.tpm-mini .chip{margin-right:2px}
+
+/* 운행자 위치 · 자체 내비 */
+.veh-card .veh-row{display:flex;gap:10px;align-items:center;border-top:1px dashed var(--line);padding:8px 0}
+.veh-row.on .veh-ic{background:var(--pink)}
+.veh-ic{width:34px;height:34px;border-radius:50%;background:#F2F2F2;display:flex;align-items:center;justify-content:center;flex:0 0 34px}
+.veh-main{flex:1;min-width:0;font-size:13px}
+.veh-act{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.veh-pin{background:var(--pin,#1F1F1F);color:#fff;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.nav-bar{display:flex;gap:10px;align-items:center;background:#0E7C66;color:#fff;border-radius:14px;padding:10px 12px;margin-bottom:10px;box-shadow:var(--shadow)}
+.nav-i{font-size:24px}
+.nav-main{flex:1;min-width:0}
+.nav-t{font-size:11px;opacity:.85}
+.nav-turn{font-size:17px;font-weight:800}
+.nav-bar .muted{color:rgba(255,255,255,.8)}
+.nav-act{display:flex;gap:4px;flex-wrap:wrap}
+.nav-act .btn{background:rgba(255,255,255,.16);border-color:transparent;color:#fff}
+.nav-act .btn:hover{background:rgba(255,255,255,.28)}
+
+/* 견주 활동 */
+.ow-chat{display:flex;flex-direction:column;gap:4px;background:#FAFAFA;border-radius:10px;padding:8px}
+.cm-line{font-size:12px;padding:4px 6px;border-radius:8px}
+.cm-line.mine{background:var(--pink-2)}
+.ms-toolbar{border-color:#F0D89A;background:#FFFDF5}
+
+/* 반응형 */
+@media(max-width:819px){
+  .chat-wrap{grid-template-columns:1fr}
+  .chat-rooms{max-height:220px}
+  .chat-thread{max-height:none;min-height:360px}
+  .manual-wrap{grid-template-columns:1fr}
+  .manual-toc{position:static;max-height:none;display:flex;gap:4px;overflow-x:auto;white-space:nowrap}
+  .manual-toc .mt-title{display:none}
+  .manual-toc a{flex:0 0 auto;border:1px solid var(--line);border-radius:999px;font-size:12px}
+  .ms-grid{grid-template-columns:1fr}
+  .cap-editor{grid-template-columns:1fr}
+  .att-bar{top:var(--hdr-h)}
+  .att-in{padding:6px 10px}
+  .gstore-list,.pb-cards{grid-template-columns:repeat(2,1fr)}
+  .chg-row{grid-template-columns:54px 1fr}
+  .chg-i{grid-column:1/-1}
+}
+@media(max-width:430px){
+  .gstore-list,.pb-cards{grid-template-columns:1fr 1fr}
+  .att-sub{display:none}
+}
+/* iOS 전체화면(홈 화면 추가) 안전영역 */
+@supports(padding:max(0px)){
+  .view{padding-bottom:max(16px, env(safe-area-inset-bottom))}
+  .tabs{padding-bottom:env(safe-area-inset-bottom)}
+  body{min-height:100dvh}
+}
+@media(display-mode:standalone){
+  .att-bar{top:env(safe-area-inset-top)}
+  .hdr{padding-top:env(safe-area-inset-top);height:calc(var(--hdr-h) + env(safe-area-inset-top))}
+}
+
+/* v1.6.1 — 바우처·쿠폰·카톡·결제 상세 */
+.vc-card .vc-nums{font-size:26px;line-height:1.2;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.vc-bar{height:8px;background:#F2F2F2;border-radius:999px;overflow:hidden;margin:4px 0 8px}
+.vc-bar i{display:block;height:100%;background:linear-gradient(90deg,#C80808,#E51B54)}
+.pay-items{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}
+.pay-items th{background:#FAFAFA;color:var(--idle);font-weight:700;text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
+.pay-items td{padding:5px 6px;border-bottom:1px dashed var(--line);vertical-align:top}
+.pay-items .chip{margin-left:4px}
+.gp-row{border:1px solid var(--line);border-radius:10px;padding:8px;margin:6px 0;background:#fff}
+.cp-code{font-family:'Bebas Neue',monospace;font-size:34px;letter-spacing:.12em;text-align:center;background:var(--pink-2);border-radius:12px;padding:14px;margin:10px 0;color:var(--red)}
+.ow-chat{max-height:220px;overflow:auto}

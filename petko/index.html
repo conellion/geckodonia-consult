@@ -4,21 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#C80808">
-<title>펫코도니아 그룹웨어</title>
+<title>펫코워크 (PETKO WORK)</title>
+<meta name="description" content="펫코도니아 크루 업무 그룹웨어 — 펫코워크 · 알림·채팅·출퇴근·픽드랍">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="펫코워크">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/leaflet.css?v=1.9.4">
-<link rel="stylesheet" href="styles.css?v=1796780419">
+<link rel="stylesheet" href="styles.css?v=1796782312">
 </head>
-<body>
+<body data-app="staff">
 <div id="boot" class="boot"><div class="boot-mark">PETKODONIA</div><div class="boot-sub">ISLAND FOR ALL PET.</div></div>
 
 <header id="hdr" class="hdr" hidden>
   <button class="hdr-menu" id="btnNav" aria-label="메뉴">☰</button>
   <a class="brand" href="#/board">
-    <span class="brand-en">PETKODONIA</span>
-    <span class="brand-kr">크루 업무 그룹웨어</span>
+    <span class="brand-en">PETKO WORK</span>
+    <span class="brand-kr">크루 업무</span>
   </a>
   <div class="hdr-right">
     <span id="hdrDate" class="hdr-date"></span>
@@ -33,6 +41,7 @@
   </div>
   <div class="side-group">
     <div class="side-label">오늘</div>
+    <a href="#/chat" data-nav="chat">💬 채팅 · 알림</a>
     <a href="#/board" data-nav="board">타임라인 보드</a>
     <a href="#/pickdrop" data-nav="pickdrop">🚐 픽드랍 라이브맵</a>
     <a href="#/today/checkin" data-nav="checkin">등원·퇴원 체크</a>
@@ -47,6 +56,8 @@
     <a href="#/owners" data-nav="owners">보호자</a>
     <a href="#/bodycheck" data-nav="bodycheck">멍바디</a>
     <a href="#/media/board" data-nav="media">4슬롯 상황판</a>
+    <a href="#/capture" data-nav="capture">📹 인앱 촬영</a>
+    <a href="#/training-plan" data-nav="training">🎯 훈련·휴게 배정</a>
     <a href="#/media/review" data-nav="review" data-lead="1">영상 승인함</a>
     <a href="#/photogenic" data-nav="photogenic" data-photo="1">⭐ 포토제닉</a>
     <a href="#/assign" data-nav="assign" data-lead="1">훈련 배정</a>
@@ -84,6 +95,10 @@
     <a href="#/master" data-nav="master" data-master="1">마스터 설계</a>
     <a href="#/shift/edit" data-nav="shiftedit" data-lead="1">근무표 설정</a>
   </div>
+  <div class="side-group">
+    <div class="side-label">안내</div>
+    <a href="#/manual" data-nav="manual">📘 기능 설명서</a>
+  </div>
 </nav>
 
 <main id="view" class="view" hidden></main>
@@ -101,7 +116,13 @@
 <div id="toast" class="toast" hidden></div>
 
 <script src="vendor/leaflet.js?v=1.9.4"></script>
-<script src="config.js?v=1796780419"></script>
-<script src="app.js?v=1796780419"></script>
+<script src="config.js?v=1796782312"></script>
+<script src="app.js?v=1796782312"></script>
+<script>
+/* iOS 홈 화면 추가 안내 — 사파리 전체화면 메타 보강 */
+if (window.navigator && window.navigator.standalone !== undefined) {
+  document.documentElement.setAttribute('data-ios', '1');
+}
+</script>
 </body>
 </html>
