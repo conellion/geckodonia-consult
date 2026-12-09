@@ -5350,8 +5350,14 @@ function pdDrawRoutes(d) {
 /* ------------------------------ OSRM / Nominatim ------------------------------ */
 
 function pdFetchJson(url) {
-  if (typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
-  return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); });
+  if (typeof fetch !== 'function') { PD.geoDbg = (PD.geoDbg || []).concat('no fetch'); return Promise.reject(new Error('no fetch')); }
+  return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (r) {
+    if (!r.ok) { PD.geoDbg = (PD.geoDbg || []).concat('HTTP ' + r.status + ' ' + url.slice(0, 60)); }
+    return r.json();
+  }).catch(function (e) {
+    PD.geoDbg = (PD.geoDbg || []).concat('ERR ' + String(e) + ' ' + url.slice(0, 60));
+    throw e;
+  });
 }
 
 /** OSRM 거리/시간 행렬 — index 0 이 센터. 실패하면 null(서버 직선 추정으로 배당). */
