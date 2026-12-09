@@ -5871,6 +5871,8 @@ function pdNoticeHtml(d) {
 
 
 
+
+
 /* ===== v1.6.1 BEGIN ===== */
 /* ============================================================
  * v1.6.1 프론트 (A) — 정식 브랜딩 · iOS PWA · 기능 설명서 · 알림센터 · 채팅
@@ -6418,6 +6420,10 @@ function v161GuardianView(tok) {
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].onclick = function () { v161GuardianTab(this.getAttribute('data-gtab')); };
     }
+    setTimeout(function () {
+      var hs = document.querySelectorAll('.guardian .g-head');
+      for (var h = 1; h < hs.length; h++) if (hs[h].parentNode) hs[h].parentNode.removeChild(hs[h]);
+    }, 0);
     v161GuardianStore();
     v161GuardianTrackLoop();
     v161GuardianBenefits();
