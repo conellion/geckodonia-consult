@@ -110,6 +110,8 @@ var CACHE_MAX_AGE = 1000 * 60 * 60 * 6;   // 6시간 지난 값은 그리지 않
 /** 쓰기(저장·결제·상태변경) 액션 — 성공하면 화면 캐시를 비운다. */
 var WRITE_ACTIONS = {
   cart_add: 1, cart_update: 1, cart_pay: 1, cart_cancel: 1, service_use: 1, service_today: 1,
+  pickdrop_assign: 1, pickdrop_complete: 1, pickdrop_note: 1, pickdrop_reopen: 1, pickdrop_geo_save: 1,
+  pickdrop_service: 1, notice_read: 1,
   salon_book: 1, salon_status: 1, salon_record_save: 1, salon_consent_save: 1, salon_remind: 1,
   issue_save: 1, issue_review: 1, stock_move: 1, inventory_save: 1,
   master_save: 1, master_delete: 1, settings_save: 1, price_save: 1,
@@ -220,7 +222,7 @@ function prefetchCore() {
   var exec = !!state.user.canExec;
   var list = exec
     ? [['exec_home', { date: state.date }], ['board', { date: state.date }], ['cart_get', { status: '미결제' }],
-       ['inventory', {}], ['salon_board', { date: state.date }], ['dogs', { q: '' }], ['owners', { q: '' }]]
+       ['pickdrop_map', { date: state.date }], ['inventory', {}], ['salon_board', { date: state.date }], ['dogs', { q: '' }], ['owners', { q: '' }]]
     : [['board', { date: state.date }], ['cart_get', { status: '미결제' }], ['dogs', { q: '' }]];
   var i = 0;
   var later = (typeof setTimeout === 'function') ? setTimeout : function (fn) { fn(); };
@@ -344,6 +346,7 @@ var routes = [
   [/^#\/guardian\/([^/]+)\/?$/, viewGuardianPublic, 'public'],
   [/^#\/consent\/([^/]+)\/?$/, viewConsentPublic, 'public'],
   [/^#\/pay\/([^/]+)\/?$/, viewPay, 'billing'],
+  [/^#\/pickdrop\/?$/, viewPickdrop, 'pickdrop'],
   [/^#\/board\/assign\/?$/, viewBoardAssign, 'board'],
   [/^#\/board\/?$/, viewBoard, 'board'],
   [/^#\/today\/checkin\/?$/, viewCheckin, 'checkin'],
@@ -392,6 +395,8 @@ var routes = [
 ];
 
 function route() {
+  /* v1.6.0 — 픽드랍 라이브맵을 벗어나면 20초 갱신을 멈춘다. */
+  if (typeof PD !== 'undefined' && PD.poll && (location.hash || '').indexOf('#/pickdrop') !== 0) pdPollStop();
   var hash = location.hash || '';
   if (!hash || hash === '#' || hash === '#/' || hash.indexOf('#/') !== 0) {
     hash = defaultRouteForUser(state.user);
@@ -4068,7 +4073,7 @@ function viewMore() {
   var v = $('#view');
   var u = state.user || {};
   var links = [
-    ['#/board', '타임라인 보드'], ['#/today/checkin', '등원·퇴원 체크'], ['#/dogs', '아이들'],
+    ['#/board', '타임라인 보드'], ['#/pickdrop', '🚐 픽드랍 라이브맵'], ['#/today/checkin', '등원·퇴원 체크'], ['#/dogs', '아이들'],
     ['#/bodycheck', '멍바디'], ['#/media/board', '4슬롯 상황판'], ['#/media/review', '영상 승인함'],
     ['#/photogenic', '⭐ 포토제닉 후보함'],
     ['#/assign', '훈련 배정'], ['#/assign/me', '내 배정'], ['#/shift', '근무표'],
@@ -4994,3 +4999,689 @@ function issueModal(dogId) {
   };
 }
 
+/* =====================================================================
+ * v1.6.0 화면 — 픽드랍 라이브맵 · 1·2회차/1·2호차 최단거리·최단시간 배당
+ *   · 보호자 집(목적지)을 Leaflet·OpenStreetMap 라이브맵에 표시
+ *   · 집 핀 → 1호차/2호차 선택 → 운행 경로 설정으로 연결
+ *   · 완료 체크 → 완료시각·지연율 기록, 특이사항은 팀장 즉시 알림, 다음 ETA 재계산
+ *   · 오늘/내일/날짜 지정으로 익일 등원예정견도 전날 미리 배당
+ * ===================================================================== */
+
+var PD = {
+  date: todayStr(), round: '1회차', mode: '최단거리', data: null,
+  map: null, layer: null, routeLayer: null, poll: null, geoBusy: false,
+  geoDone: {}, routes: {}, focus: '', pickFor: '', lastNotice: ''
+};
+var PD_MODES = ['최단거리', '최단시간'];
+var PD_VEH_COLOR = { '1호차': '#C80808', '2호차': '#1F4FBF' };
+var PD_TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+var PD_ATTRIB = '© OpenStreetMap contributors';
+var PD_NOMINATIM = 'https://nominatim.openstreetmap.org/search';
+var PD_OSRM = 'https://router.project-osrm.org';
+
+function pdNum(v) { return (v === null || v === undefined || v === '') ? null : Number(v); }
+
+/** 픽드랍 날짜 칩 — 오늘 / 내일 / 날짜 지정. */
+function pdDateRow(d) {
+  var today = d ? d.today : todayStr();
+  var tmrw = d ? d.tomorrow : addDays(today, 1);
+  return '<div class="row pd-datebar">' +
+    '<button class="btn sm" id="pdPrev">◀</button>' +
+    '<button class="btn sm' + (d && d.isToday ? ' primary' : '') + '" data-pd-date="' + esc(today) + '">오늘</button>' +
+    '<button class="btn sm' + (d && d.isTomorrow ? ' primary' : '') + '" data-pd-date="' + esc(tmrw) + '">내일</button>' +
+    '<input type="date" id="pdDate" value="' + esc(PD.date) + '" style="width:150px">' +
+    '<button class="btn sm" id="pdNext">▶</button>' +
+    '<span class="spacer"></span>' +
+    '<span class="chip pink" id="pdDateLabel">' + esc(d ? d.dateLabel : dateKo(PD.date)) + '</span>' +
+    '<button class="btn sm" id="pdRefresh">↻ 새로고침</button></div>';
+}
+
+function viewPickdrop() {
+  var v = $('#view');
+  v.innerHTML = pageHead('픽드랍 라이브맵', '보호자 집 · 1·2회차 추천경로 · 완료/지연 · 팀장 알림',
+    '<a class="btn sm" href="#/cart">미결제 장바구니</a>') +
+    pdDateRow(state.pdData || PD.data) +
+    '<div class="grid g4" id="pdKpi" style="margin-bottom:10px"></div>' +
+    '<div class="pd-wrap">' +
+      '<div class="card pd-mapcard"><div id="pdMap" class="pd-map"><div class="pd-mapfallback">지도를 불러오는 중…</div></div>' +
+        '<div class="pd-legend"><span class="pd-dot" style="background:#C80808"></span>1호차' +
+        '<span class="pd-dot" style="background:#1F4FBF"></span>2호차' +
+        '<span class="pd-dot" style="background:#9B9B9B"></span>미배정' +
+        '<span class="spacer"></span><span class="muted" id="pdGeoNote"></span></div></div>' +
+      '<div class="pd-side" id="pdSide"><div class="empty">불러오는 중…</div></div>' +
+    '</div>' +
+    '<div id="pdNotices"></div>';
+  var prev = function () { pdShift(-1); };
+  var next = function () { pdShift(1); };
+  if ($('#pdPrev')) $('#pdPrev').onclick = prev;
+  if ($('#pdNext')) $('#pdNext').onclick = next;
+  if ($('#pdRefresh')) $('#pdRefresh').onclick = function () { pdLoad(false); };
+  if ($('#pdDate')) $('#pdDate').onchange = function () { PD.date = this.value || todayStr(); pdLoad(false); };
+  $$('[data-pd-date]').forEach(function (b) {
+    b.onclick = function () { PD.date = b.getAttribute('data-pd-date'); pdLoad(false); };
+  });
+  pdLoad(true);
+  pdPollStart();
+}
+
+function pdShift(n) {
+  PD.date = addDays(PD.date, n);
+  pdLoad(false);
+}
+
+function pdPollStart() {
+  pdPollStop();
+  PD.poll = setInterval(function () {
+    if (!location.hash || location.hash.indexOf('#/pickdrop') !== 0) { pdPollStop(); return; }
+    if (typeof document !== 'undefined' && document.hidden) return;
+    pdLoad(true);
+  }, 20000);
+}
+function pdPollStop() {
+  if (PD.poll) { clearInterval(PD.poll); PD.poll = null; }
+}
+
+/** 지도를 그리고 데이터를 받는다. quiet=true 면 캐시를 먼저 그리고 조용히 최신화. */
+function pdLoad(quiet) {
+  if (PD.busy) return;
+  PD.busy = true;
+  swr('pickdrop_map', { date: PD.date }, function (d, meta) {
+    if (!d) return;
+    PD.data = d;
+    state.pdData = d;
+    pdRender(d, meta);
+  }).then(function () {
+    PD.busy = false;
+  }).catch(function () { PD.busy = false; });
+}
+
+function pdRender(d, meta) {
+  if (!d) return;
+  var head = $('#pdDateLabel');
+  if (head) head.textContent = d.dateLabel;
+  var kpi = $('#pdKpi');
+  if (kpi) {
+    var st = d.stats || {};
+    kpi.innerHTML =
+      stat('픽업', nf(st.픽업)) + stat('드랍', nf(st.드랍)) +
+      stat('완료', (st.완료 || 0) + '/' + (st.전체 || 0)) +
+      stat('지연', nf(st.지연), st.지연 > 0) +
+      stat('특이사항', nf(st.특이), st.특이 > 0);
+  }
+  var side = $('#pdSide');
+  if (side) side.innerHTML = pdSideHtml(d);
+  pdBindSide(d);
+  pdMapInit(d);
+  pdMapDraw(d);
+  pdNoticeHtml(d);
+  pdGeoRun(d);
+  if (d.date) { var inp = $('#pdDate'); if (inp) inp.value = d.date; }
+}
+
+function pdRound(d, key) {
+  var rounds = (d && d.rounds) || [];
+  for (var i = 0; i < rounds.length; i++) if (rounds[i].회차 === key) return rounds[i];
+  return rounds[0] || null;
+}
+
+function pdStopById(d, id) {
+  var list = (d && d.stops) || [];
+  for (var i = 0; i < list.length; i++) if (list[i].stop_id === id) return list[i];
+  return null;
+}
+
+function pdStatusChip(s) {
+  if (s.상태 === '완료') {
+    if (Number(s.지연분) > 0) return '<span class="chip bad mini">완료 · ' + s.지연분 + '분 지연</span>';
+    return '<span class="chip ok mini">완료' + (s.완료시각 ? ' ' + esc(String(s.완료시각).substring(11, 16)) : '') + '</span>';
+  }
+  if (s.상태 === '미도착') return '<span class="chip bad mini">미도착</span>';
+  if (s.특이사항) return '<span class="chip warn mini">특이사항</span>';
+  if (s.도착예상 && s.현재지연분 > 0) return '<span class="chip bad mini">' + s.현재지연분 + '분 지남</span>';
+  if (s.도착예상) return '<span class="chip mini">예상 ' + esc(s.도착예상) + '</span>';
+  if (!s.호차) return '<span class="chip mini">미배정</span>';
+  return '<span class="chip mini">대기</span>';
+}
+
+function pdServiceChip(s) {
+  var sv = s.서비스 || {};
+  if (sv.연결) return '<span class="chip ok mini">이용 담김' + (sv.금액 ? ' ' + money(sv.금액) + '원' : '') + '</span>';
+  return '<span class="chip mini">이용 미청구' + (sv.금액 ? ' ' + money(sv.금액) + '원' : '') + '</span>';
+}
+
+function pdStopRow(s, idx) {
+  var late = Number(s.지연분) || 0;
+  return '<div class="pd-stop' + (s.상태 === '완료' ? ' done' : '') + (s.특이사항 ? ' noted' : '') + '" data-pd-stop="' + esc(s.stop_id) + '">' +
+    '<span class="pd-seq">' + (idx || s.순번 || '·') + '</span>' +
+    '<div class="pd-stop-main">' +
+      '<div class="pd-stop-t"><b>' + esc(s.개체) + '</b> <span class="muted">' + esc(s.견종 || '') + '</span> ' + pdStatusChip(s) + '</div>' +
+      '<div class="pd-stop-s">' + esc(s.주소 || '주소 없음') + '</div>' +
+      '<div class="pd-stop-m">예정 ' + esc(s.예정시각 || '-') + ' · 예상 ' + esc(s.도착예상 || '-') +
+        (s.주행분 ? ' · ' + s.주행분 + '분 ' + (s.거리km ? s.거리km + 'km' : '') : '') + ' ' + pdServiceChip(s) + '</div>' +
+      (s.특이사항 ? '<div class="pd-note">⚠ ' + esc(s.특이사항) + '</div>' : '') +
+    '</div>' +
+    '<div class="pd-stop-act">' +
+      (s.상태 === '완료'
+        ? '<button class="btn sm" data-pd-reopen="' + esc(s.stop_id) + '">되돌리기</button>'
+        : '<button class="btn sm primary" data-pd-done="' + esc(s.stop_id) + '">완료</button>' +
+          '<button class="btn sm" data-pd-note="' + esc(s.stop_id) + '">특이</button>') +
+      '<button class="btn sm" data-pd-veh="' + esc(s.stop_id) + '">호차</button>' +
+      (!(s.서비스 || {}).연결 && s.상태 !== '완료' ? '<button class="btn sm" data-pd-svc="' + esc(s.stop_id) + '">이용</button>' : '') +
+      ((s.lat === null || s.lat === undefined) ? '<button class="btn sm" data-pd-pin="' + esc(s.주소 || '') + '">위치</button>' : '') +
+    '</div></div>';
+}
+
+function pdSideHtml(d) {
+  var html = '';
+  var rounds = d.rounds || [];
+  html += '<div class="row" style="gap:6px;margin-bottom:8px">';
+  for (var i = 0; i < rounds.length; i++) {
+    var r = rounds[i];
+    html += '<button class="btn sm' + (PD.round === r.회차 ? ' primary' : '') + '" data-pd-round="' + esc(r.회차) + '">' +
+      esc(r.회차) + ' ' + esc(r.이름) + ' <b>' + (r.완료 || 0) + '/' + (r.전체 || 0) + '</b></button>';
+  }
+  html += '</div>';
+  var round = pdRound(d, PD.round);
+  if (!round) return html + '<div class="empty">이 날짜에 픽드랍 대상이 없습니다.</div>';
+  if (!round.전체) {
+    html += '<div class="empty">' + esc(d.dateLabel) + ' 픽드랍 대상이 없습니다.<br><span class="muted">등록(요일·픽업여부)이나 그날 세션에 픽업이 있으면 자동으로 잡힙니다.</span></div>';
+    return html;
+  }
+  var veh = round.차량 || [];
+  for (var v = 0; v < veh.length; v++) {
+    var x = veh[v], plan = x.plan;
+    html += '<div class="card pd-veh" style="margin-bottom:8px">' +
+      '<div class="pd-veh-h"><b style="color:' + (PD_VEH_COLOR[x.호차] || '#4F4F4F') + '">' + esc(x.호차) + '</b>' +
+        (plan ? '<span class="chip mini">' + esc(plan.모드) + '</span><span class="muted">' + (plan.스톱수 || 0) + '곳 · ' + (plan.총거리km || 0) + 'km · 주행 ' + (plan.총시간분 || 0) + '분</span>'
+              : '<span class="muted">경로 미배당</span>') +
+        '<span class="spacer"></span>' +
+        '<button class="btn sm' + (plan ? '' : ' primary') + '" data-pd-route="' + esc(round.회차 + '|' + x.호차) + '">' +
+          (plan ? '경로 다시' : '경로 설정') + '</button></div>';
+    if (plan) {
+      html += '<div class="muted" style="margin:-2px 0 6px">출발 ' + esc(plan.출발 || '') + ' · 계산 ' + esc((plan.계산출처 || ''));
+      if (plan.계산시각) html += ' · ' + esc(String(plan.계산시각).substring(11, 16));
+      html += '</div>';
+    }
+    if (!x.스톱.length) html += '<div class="empty" style="padding:14px">배정된 집이 없습니다.</div>';
+    for (var k = 0; k < x.스톱.length; k++) html += pdStopRow(x.스톱[k], k + 1);
+    html += '</div>';
+  }
+  var free = [];
+  for (var s = 0; s < (round.스톱 || []).length; s++) if (!round.스톱[s].호차) free.push(round.스톱[s]);
+  if (free.length) {
+    html += '<div class="card pd-veh"><div class="pd-veh-h"><b>미배정</b><span class="muted">' + free.length + '곳</span></div>';
+    for (var f = 0; f < free.length; f++) html += pdStopRow(free[f], 0);
+    html += '</div>';
+  }
+  return html;
+}
+
+function pdBindSide(d) {
+  $$('[data-pd-round]').forEach(function (b) {
+    b.onclick = function () { PD.round = b.getAttribute('data-pd-round'); pdRender(PD.data); };
+  });
+  $$('[data-pd-done]').forEach(function (b) { b.onclick = function () { pdCompleteModal(b.getAttribute('data-pd-done')); }; });
+  $$('[data-pd-note]').forEach(function (b) { b.onclick = function () { pdNoteModal(b.getAttribute('data-pd-note')); }; });
+  $$('[data-pd-veh]').forEach(function (b) { b.onclick = function () { pdVehicleModal(b.getAttribute('data-pd-veh')); }; });
+  $$('[data-pd-svc]').forEach(function (b) { b.onclick = function () { pdServiceLink(b.getAttribute('data-pd-svc')); }; });
+  $$('[data-pd-reopen]').forEach(function (b) { b.onclick = function () { pdReopen(b.getAttribute('data-pd-reopen')); }; });
+  $$('[data-pd-route]').forEach(function (b) {
+    b.onclick = function () {
+      var p = b.getAttribute('data-pd-route').split('|');
+      pdRouteModal(p[0], p[1], '');
+    };
+  });
+  $$('[data-pd-pin]').forEach(function (b) { b.onclick = function () { pdPickAddress(b.getAttribute('data-pd-pin')); }; });
+}
+
+/* ------------------------------ 지도 ------------------------------ */
+
+function pdMapInit(d) {
+  if (PD.map || typeof L === 'undefined' || !L.map) return;
+  var el = $('#pdMap');
+  if (!el || !el.getBoundingClientRect) return;
+  try {
+    PD.map = L.map(el, { zoomControl: true, scrollWheelZoom: true })
+      .setView([d.center.lat, d.center.lng], 13);
+    L.tileLayer(d.settings && d.settings.tile ? d.settings.tile : PD_TILE, {
+      maxZoom: 19, attribution: (d.settings && d.settings.attribution) || PD_ATTRIB
+    }).addTo(PD.map);
+    PD.layer = L.layerGroup().addTo(PD.map);
+    PD.routeLayer = L.layerGroup().addTo(PD.map);
+    PD.map.on('click', function (e) {
+      if (!PD.pickFor) return;
+      pdSaveCoord(PD.pickFor, e.latlng.lat, e.latlng.lng, '지도 클릭');
+    });
+  } catch (e) { PD.map = null; }
+}
+
+function pdPinHtml(text, cls, color) {
+  return '<div class="pd-pin ' + cls + '" style="--pin:' + (color || '#C80808') + '">' + esc(text) + '</div>';
+}
+
+function pdMapDraw(d) {
+  if (!PD.map) {
+    var fb = $('#pdMap');
+    if (fb && fb.innerHTML && fb.innerHTML.indexOf('pd-mapfallback') >= 0) {
+      fb.innerHTML = '<div class="pd-mapfallback">지도 라이브러리를 불러오지 못했습니다. 아래 목록에서 경로를 배당할 수 있습니다.</div>';
+    }
+    return;
+  }
+  var all = [];
+  PD.layer.clearLayers();
+  if (d.center && d.center.lat) {
+    var cm = L.marker([d.center.lat, d.center.lng], {
+      icon: L.divIcon({ className: 'pd-ic', html: pdPinHtml('🏠', 'pd-pin-center', '#1F1F1F'), iconSize: [34, 34], iconAnchor: [17, 17] })
+    });
+    cm.bindPopup('<b>펫코도니아 센터</b><br><span class="muted">' + esc(d.center.주소) + '</span>');
+    PD.layer.addLayer(cm);
+    all.push([d.center.lat, d.center.lng]);
+  }
+  (d.stops || []).forEach(function (s) {
+    var lat = pdNum(s.lat), lng = pdNum(s.lng);
+    if (lat === null || lng === null) return;
+    var color = PD_VEH_COLOR[s.호차] || '#9B9B9B';
+    var label = s.순번 ? String(s.순번) : (s.구분 === '드랍' ? 'D' : 'P');
+    var mk = L.marker([lat, lng], {
+      icon: L.divIcon({ className: 'pd-ic', html: pdPinHtml(label, s.상태 === '완료' ? 'pd-pin-done' : '', color), iconSize: [30, 30], iconAnchor: [15, 15] })
+    });
+    mk.bindPopup(pdPopupHtml(s));
+    PD.layer.addLayer(mk);
+    all.push([lat, lng]);
+  });
+  pdDrawRoutes(d);
+  try {
+    if (all.length > 1) PD.map.fitBounds(all, { padding: [30, 30], maxZoom: 15 });
+    else if (all.length === 1) PD.map.setView(all[0], 14);
+  } catch (e) { }
+}
+
+function pdPopupHtml(s) {
+  var q = "'";
+  return '<div class="pd-pop"><b>' + esc(s.개체) + '</b> <span class="muted">' + esc(s.회차) + ' ' + esc(s.구분) + '</span><br>' +
+    '<span class="muted">' + esc(s.보호자 || '') + ' · ' + esc(s.연락처 || '') + '</span><br>' +
+    esc(s.주소 || '주소 없음') + '<br>' +
+    '예정 ' + esc(s.예정시각 || '-') + ' · 예상 ' + esc(s.도착예상 || '-') + ' ' + pdStatusChip(s) +
+    '<div class="row" style="gap:4px;margin-top:6px">' +
+      '<button class="btn sm primary" onclick="pdPickVehicle(' + q + s.stop_id + q + ',' + q + '1호차' + q + ')">1호차</button>' +
+      '<button class="btn sm" onclick="pdPickVehicle(' + q + s.stop_id + q + ',' + q + '2호차' + q + ')">2호차</button>' +
+      (s.상태 === '완료' ? '' : '<button class="btn sm" onclick="pdCompleteModal(' + q + s.stop_id + q + ')">완료 체크</button>') +
+    '</div></div>';
+}
+
+/** 집 핀에서 차량을 고르면 그 회차·차량 경로 설정으로 바로 이어진다. */
+function pdPickVehicle(stopId, vehicle) {
+  var d = PD.data;
+  var s = pdStopById(d, stopId);
+  if (!s) return;
+  PD.round = s.회차;
+  pdRouteModal(s.회차, vehicle, s.dog_id);
+}
+
+function pdDrawRoutes(d) {
+  if (!PD.map || !PD.routeLayer) return;
+  (d.rounds || []).forEach(function (r) {
+    (r.차량 || []).forEach(function (x) {
+      var plan = x.plan;
+      if (!plan || !x.스톱 || x.스톱.length < 1) return;
+      var pts = [];
+      if (d.center && d.center.lat) pts.push([d.center.lat, d.center.lng]);
+      x.스톱.forEach(function (s) {
+        var lat = pdNum(s.lat), lng = pdNum(s.lng);
+        if (lat !== null && lng !== null) pts.push([lat, lng]);
+      });
+      if (pts.length < 2) return;
+      var key = plan.plan_id + '|' + pts.map(function (p) { return p[0].toFixed(5) + ',' + p[1].toFixed(5); }).join(';');
+      var color = PD_VEH_COLOR[x.호차] || '#4F4F4F';
+      var draw = function (line) {
+        try {
+          PD.routeLayer.addLayer(L.polyline(line, { color: color, weight: 4, opacity: .78, dashArray: line._dash ? '6 6' : null }));
+        } catch (e) { }
+      };
+      if (PD.routes[key]) { draw(PD.routes[key]); return; }
+      draw(pts);
+      pdOsrmRoute(pts).then(function (line) {
+        if (line && line.length) { PD.routes[key] = line; }
+      });
+    });
+  });
+}
+
+/* ------------------------------ OSRM / Nominatim ------------------------------ */
+
+function pdFetchJson(url) {
+  if (typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
+  return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); });
+}
+
+/** OSRM 거리/시간 행렬 — index 0 이 센터. 실패하면 null(서버 직선 추정으로 배당). */
+function pdOsrmMatrix(center, stops) {
+  var pts = [[center.lng, center.lat]];
+  for (var i = 0; i < stops.length; i++) {
+    var lat = pdNum(stops[i].lat), lng = pdNum(stops[i].lng);
+    if (lat === null || lng === null) return Promise.resolve(null);
+    pts.push([lng, lat]);
+  }
+  var url = PD_OSRM + '/table/v1/driving/' + pts.map(function (p) { return p[0] + ',' + p[1]; }).join(';') +
+    '?annotations=duration,distance';
+  return pdFetchJson(url).then(function (j) {
+    if (!j || j.code !== 'Ok' || !j.durations || !j.distances) return null;
+    var min = [], km = [];
+    for (var r = 0; r < j.durations.length; r++) {
+      var mr = [], kr = [];
+      for (var c = 0; c < j.durations[r].length; c++) {
+        mr.push(Math.round(Number(j.durations[r][c]) / 60));
+        kr.push(Math.round(Number(j.distances[r][c]) / 100) / 10);
+      }
+      min.push(mr); km.push(kr);
+    }
+    return { min: min, km: km };
+  }).catch(function () { return null; });
+}
+
+/** 실제 도로 폴리라인 — [[lat,lng], …] */
+function pdOsrmRoute(ptsLatLng) {
+  var q = ptsLatLng.map(function (p) { return p[1] + ',' + p[0]; }).join(';');
+  return pdFetchJson(PD_OSRM + '/route/v1/driving/' + q + '?overview=full&geometries=geojson')
+    .then(function (j) {
+      if (!j || j.code !== 'Ok' || !j.routes || !j.routes[0]) return null;
+      var co = (j.routes[0].geometry && j.routes[0].geometry.coordinates) || [];
+      return co.map(function (c) { return [c[1], c[0]]; });
+    }).catch(function () { return null; });
+}
+
+function pdGeoStore() {
+  try { return JSON.parse(localStorage.getItem('pd_geo') || '{}') || {}; } catch (e) { return {}; }
+}
+function pdGeoRemember(addr, lat, lng) {
+  try {
+    var m = pdGeoStore(); m[addr] = { lat: lat, lng: lng, at: Date.now() };
+    localStorage.setItem('pd_geo', JSON.stringify(m));
+  } catch (e) { }
+}
+
+function pdNominatim(addr) {
+  var variants = [addr];
+  var noGil = addr.replace(/\s*\d+길\s*/g, ' ');
+  if (noGil !== addr) variants.push(noGil);
+  var noNum = addr.replace(/\s+\d+(-\d+)?\s*$/, '');
+  if (noNum && noNum !== addr) variants.push(noNum);
+  var i = 0;
+  function one() {
+    if (i >= variants.length) return Promise.resolve(null);
+    var q = variants[i++];
+    var url = PD_NOMINATIM + '?format=jsonv2&limit=1&accept-language=ko&q=' + encodeURIComponent(q);
+    return pdFetchJson(url).then(function (arr) {
+      if (arr && arr.length) {
+        var lat = Number(arr[0].lat), lng = Number(arr[0].lon);
+        if (!isNaN(lat) && !isNaN(lng)) return { lat: lat, lng: lng, 정확도: q === addr ? '주소' : '부분주소' };
+      }
+      return one();
+    }).catch(function () { return one(); });
+  }
+  return one();
+}
+
+/** 좌표 없는 보호자 주소를 무료 지오코딩(Nominatim)으로 채워 서버에 저장한다. */
+function pdGeoRun(d) {
+  var miss = (d && d.geoMissing) || [];
+  if (!miss.length || PD.geoBusy || typeof fetch !== 'function') { pdGeoNote(d); return; }
+  var local = pdGeoStore(), send = [], todo = [], seen = {};
+  miss.forEach(function (m) {
+    var a = m.주소;
+    if (!a || seen[a]) return;
+    seen[a] = true;
+    if (PD.geoDone[a]) return;
+    if (local[a]) send.push({ 주소: a, lat: local[a].lat, lng: local[a].lng, 출처: '캐시' });
+    else todo.push(a);
+  });
+  var note = $('#pdGeoNote');
+  if (send.length) {
+    apiOnce('pickdrop_geo_save', { items: send }).then(function () { pdLoad(true); }).catch(function () { });
+  }
+  if (!todo.length) { pdGeoNote(d); return; }
+  PD.geoBusy = true;
+  if (note) note.textContent = '주소 ' + todo.length + '곳 위치 확인 중…';
+  var batch = todo.slice(0, 3), got = [], idx = 0;
+  function next() {
+    if (idx >= batch.length) {
+      PD.geoBusy = false;
+      if (got.length) {
+        apiOnce('pickdrop_geo_save', { items: got }).then(function () { pdLoad(true); }).catch(function () { });
+      } else pdGeoNote(d);
+      return;
+    }
+    var a = batch[idx++];
+    PD.geoDone[a] = 1;
+    pdNominatim(a).then(function (r) {
+      if (r) { got.push({ 주소: a, lat: r.lat, lng: r.lng, 정확도: r.정확도, 출처: 'Nominatim' }); pdGeoRemember(a, r.lat, r.lng); }
+      setTimeout(next, 1100);
+    }).catch(function () { setTimeout(next, 1100); });
+  }
+  next();
+}
+
+function pdGeoNote(d) {
+  var note = $('#pdGeoNote');
+  if (!note) return;
+  var miss = (d && d.geoMissing) || [];
+  if (!miss.length) { note.textContent = ''; return; }
+  note.innerHTML = '주소 미확인 ' + miss.length + '곳 · 목록의 [위치]로 지도에서 지정할 수 있습니다';
+}
+
+function pdPickAddress(addr) {
+  PD.pickFor = addr;
+  toast('지도를 클릭해 「' + addr + '」 위치를 지정해 주세요.');
+}
+
+function pdSaveCoord(addr, lat, lng, src) {
+  PD.pickFor = '';
+  pdGeoRemember(addr, lat, lng);
+  apiOnce('pickdrop_geo_save', { items: [{ 주소: addr, lat: lat, lng: lng, 정확도: '수동', 출처: src || '지도' }] })
+    .then(function () { toast('위치를 저장했습니다.'); PD.geoDone[addr] = 1; pdLoad(true); })
+    .catch(function (e) { if (e) toast(e.message || '저장 실패'); });
+}
+
+/* ------------------------------ 경로 배당 ------------------------------ */
+
+function pdRouteModal(roundKey, vehicle, focusDog) {
+  var d = PD.data;
+  if (!d) return;
+  var round = pdRound(d, roundKey);
+  if (!round) return;
+  if (!(d.settings || {}).canAssign) { toast('경로 배당은 팀장 이상만 할 수 있습니다.'); return; }
+  var stops = round.스톱 || [];
+  if (!stops.length) { toast('이 회차에 배정할 대상이 없습니다.'); return; }
+  PD.mode = PD.mode || '최단거리';
+  var rows = '';
+  stops.forEach(function (s) {
+    var checked = (focusDog && s.dog_id === focusDog) || s.호차 === vehicle || !s.호차;
+    rows += '<label class="pd-check"><input type="checkbox" data-pd-pick="' + esc(s.stop_id) + '"' + (checked ? ' checked' : '') + '>' +
+      '<span class="pd-check-t"><b>' + esc(s.개체) + '</b> <span class="muted">' + esc(s.보호자 || '') + '</span><br>' +
+      '<span class="muted">' + esc(s.주소 || '주소 없음') + (s.호차 ? ' · 현재 ' + esc(s.호차) : ' · 미배정') + '</span></span></label>';
+  });
+  var modes = PD_MODES.map(function (m) {
+    return '<button class="btn sm' + (PD.mode === m ? ' primary' : '') + '" data-pd-mode="' + esc(m) + '">' + esc(m) + '</button>';
+  }).join('');
+  modal('<h3>' + esc(round.회차 + ' ' + round.이름) + ' · ' + esc(vehicle) + ' 경로 설정</h3>' +
+    '<div class="muted">체크한 집만 배당합니다. 거리·시간은 무료 도로 경로(OSRM)로 계산하고, 응답이 없으면 직선 추정으로 배당합니다.</div>' +
+    '<div class="row" style="margin:10px 0"><label class="f" style="max-width:150px"><span class="l">출발 시각</span>' +
+      '<input type="time" id="pdDepart" value="' + esc(round.출발 || '08:00') + '"></label>' +
+      '<div><span class="l" style="display:block;font-size:12px;color:var(--idle);margin-bottom:5px">배당 기준</span><div class="row" id="pdModes">' + modes + '</div></div></div>' +
+    '<div class="pd-picks">' + rows + '</div>' +
+    '<div class="foot"><button class="btn" data-pd-close="1">닫기</button>' +
+      '<button class="btn primary" id="pdGo">추천경로 배당</button></div>');
+  $$('[data-pd-close]').forEach(function (b) { b.onclick = closeModal; });
+  $$('[data-pd-mode]').forEach(function (b) {
+    b.onclick = function () { PD.mode = b.getAttribute('data-pd-mode'); pdRouteModalRetitle(roundKey, vehicle, focusDog); };
+  });
+  if ($('#pdGo')) $('#pdGo').onclick = function () { pdAssign(roundKey, vehicle); };
+}
+
+function pdRouteModalRetitle(roundKey, vehicle, focusDog) {
+  var keep = {};
+  $$('[data-pd-pick]').forEach(function (c) { keep[c.getAttribute('data-pd-pick')] = c.checked; });
+  var dep = $('#pdDepart') ? $('#pdDepart').value : '';
+  var focus = focusDog;
+  if (!focus) {
+    for (var k in keep) if (keep[k] && keep.hasOwnProperty(k)) { focus = ''; break; }
+  }
+  pdRouteModal(roundKey, vehicle, focus);
+  if (dep && $('#pdDepart')) $('#pdDepart').value = dep;
+  $$('[data-pd-pick]').forEach(function (c) {
+    var id = c.getAttribute('data-pd-pick');
+    if (keep.hasOwnProperty(id)) c.checked = keep[id];
+  });
+}
+
+function pdAssign(roundKey, vehicle) {
+  var d = PD.data;
+  if (!d) return;
+  var round = pdRound(d, roundKey);
+  var ids = [];
+  $$('[data-pd-pick]').forEach(function (c) { if (c.checked) ids.push(c.getAttribute('data-pd-pick')); });
+  if (!ids.length) { toast('배당할 집을 하나 이상 체크해 주세요.'); return; }
+  var depart = $('#pdDepart') ? $('#pdDepart').value : (round.출발 || '');
+  var picks = [];
+  ids.forEach(function (id) { var s = pdStopById(d, id); if (s) picks.push(s); });
+  var go = $('#pdGo');
+  if (go) { go.disabled = true; go.textContent = '경로 계산 중…'; }
+  var finish = function (mx, note) {
+    api('pickdrop_assign', {
+      date: d.date, 회차: roundKey, 호차: vehicle, mode: PD.mode, depart: depart,
+      stop_ids: ids.join(','), matrix: mx || null
+    }).then(function (r) {
+      closeModal();
+      PD.routes = {};
+      toast(r.plan.회차 + ' ' + vehicle + ' · ' + r.plan.모드 + ' ' + (r.plan.스톱수) + '곳 · ' +
+        (r.plan.총거리km) + 'km · 주행 ' + (r.plan.총시간분) + '분 배당 완료' + (note ? ' (' + note + ')' : ''));
+      pdLoad(false);
+    }).catch(function (e) {
+      if (go) { go.disabled = false; go.textContent = '추천경로 배당'; }
+      if (e) toast(e.message || '배당 실패');
+    });
+  };
+  pdOsrmMatrix(d.center, picks).then(function (mx) {
+    finish(mx, mx ? '' : '직선 추정');
+  }).catch(function () { finish(null, '직선 추정'); });
+}
+
+/* ------------------------------ 완료 / 특이사항 ------------------------------ */
+
+function pdCompleteModal(stopId) {
+  var d = PD.data, s = pdStopById(d, stopId);
+  if (!s) return;
+  modal('<h3>' + esc(s.개체) + ' · ' + esc(s.회차) + ' ' + esc(s.구분) + ' 완료 체크</h3>' +
+    '<div class="kv"><div class="k">보호자</div><div>' + esc(s.보호자 || '') + ' ' + esc(s.연락처 || '') + '</div>' +
+    '<div class="k">주소</div><div>' + esc(s.주소 || '') + '</div>' +
+    '<div class="k">예정 / 예상</div><div>' + esc(s.예정시각 || '-') + ' / ' + esc(s.도착예상 || '-') + '</div></div>' +
+    '<label class="f"><span class="l">실제 완료 시각</span><input type="time" id="pdDoneTime" value="' + esc(nowHM()) + '"></label>' +
+    '<label class="f"><span class="l">특이사항 (기재하면 팀장에게 즉시 알림)</span><textarea id="pdDoneNote" rows="3" placeholder="예: 집 앞 공사로 진입 지연, 보호자에게 안내함"></textarea></label>' +
+    '<div class="muted">완료하면 다음 목적지 예상 도착시간을 다시 계산해 알려 드립니다.</div>' +
+    '<div class="foot"><button class="btn" data-pd-close="1">닫기</button><button class="btn primary" id="pdDoneGo">완료 기록</button></div>');
+  $$('[data-pd-close]').forEach(function (b) { b.onclick = closeModal; });
+  $('#pdDoneGo').onclick = function () {
+    var t = $('#pdDoneTime').value || nowHM();
+    var note = ($('#pdDoneNote').value || '').trim();
+    var btn = $('#pdDoneGo');
+    btn.disabled = true; btn.textContent = '기록 중…';
+    api('pickdrop_complete', { stop_id: stopId, time: t, note: note }).then(function (r) {
+      closeModal();
+      pdResultToast(r);
+      pdLoad(false);
+    }).catch(function (e) {
+      btn.disabled = false; btn.textContent = '완료 기록';
+      if (e) toast(e.message || '완료 기록 실패');
+    });
+  };
+}
+
+function pdResultToast(r) {
+  if (!r) return;
+  var msg = '완료 ' + (r.완료시각 ? String(r.완료시각).substring(11, 16) : '');
+  if (r.지연분 > 0) msg += ' · ' + r.지연분 + '분 지연(' + r.지연율 + '%)';
+  if (r.다음) msg += ' → 다음 ' + r.다음.개체 + ' 예상 ' + r.다음.도착예상;
+  else if (r.남은 && r.남은.length) msg += ' → 남은 ' + r.남은.length + '곳';
+  if (r.알림 && r.알림.sent) msg += ' · 팀장 알림 발송';
+  else if (r.알림) msg += ' · 팀장 알림 큐 적재';
+  toast(msg, 4200);
+}
+
+function pdNoteModal(stopId) {
+  var d = PD.data, s = pdStopById(d, stopId);
+  if (!s) return;
+  modal('<h3>' + esc(s.개체) + ' 특이사항</h3>' +
+    '<div class="muted">기재하면 팀장에게 즉시 알림이 갑니다.</div>' +
+    '<label class="f"><span class="l">특이사항</span><textarea id="pdNoteText" rows="3">' + esc(s.특이사항 || '') + '</textarea></label>' +
+    '<div class="foot"><button class="btn" data-pd-close="1">닫기</button><button class="btn primary" id="pdNoteGo">저장 · 알림</button></div>');
+  $$('[data-pd-close]').forEach(function (b) { b.onclick = closeModal; });
+  $('#pdNoteGo').onclick = function () {
+    var text = ($('#pdNoteText').value || '').trim();
+    api('pickdrop_note', { stop_id: stopId, note: text }).then(function (r) {
+      closeModal();
+      toast(text ? '특이사항 저장 · 팀장 알림' + (r.알림 && r.알림.sent ? ' 발송' : ' 큐 적재') : '특이사항을 지웠습니다');
+      pdLoad(false);
+    }).catch(function (e) { if (e) toast(e.message || '저장 실패'); });
+  };
+}
+
+function pdServiceLink(stopId) {
+  var d = PD.data, s = pdStopById(d, stopId);
+  if (!s) return;
+  api('pickdrop_service', { date: d.date, 구분: s.구분, dog_id: s.dog_id, 호차: s.호차, session_id: s.session_id })
+    .then(function (r) {
+      toast(r.새로담김 ? '픽드랍 이용 항목을 장바구니에 담았습니다.' : '이미 이용 항목이 연결돼 있습니다.');
+      pdLoad(false);
+    }).catch(function (e) { if (e) toast(e.message || '연결 실패'); });
+}
+
+function pdReopen(stopId) {
+  if (!confirm('완료 기록을 되돌릴까요?')) return;
+  api('pickdrop_reopen', { stop_id: stopId }).then(function () {
+    toast('완료를 되돌렸습니다.');
+    pdLoad(false);
+  }).catch(function (e) { if (e) toast(e.message || '되돌리기 실패'); });
+}
+
+function pdVehicleModal(stopId) {
+  var d = PD.data, s = pdStopById(d, stopId);
+  if (!s) return;
+  modal('<h3>' + esc(s.개체) + ' · 호차 선택</h3>' +
+    '<div class="muted">' + esc(s.회차) + ' ' + esc(s.구분) + ' · 보호자 ' + esc(s.보호자 || '') + '</div>' +
+    '<div class="muted">' + esc(s.주소 || '주소 없음') + '</div>' +
+    '<div class="row" style="margin-top:10px">' +
+      '<button class="btn primary" id="pdV1">1호차 경로 설정</button>' +
+      '<button class="btn" id="pdV2">2호차 경로 설정</button></div>' +
+    '<div class="foot"><button class="btn" data-pd-close="1">닫기</button></div>');
+  $$('[data-pd-close]').forEach(function (b) { b.onclick = closeModal; });
+  $('#pdV1').onclick = function () { closeModal(); pdRouteModal(s.회차, '1호차', s.dog_id); };
+  $('#pdV2').onclick = function () { closeModal(); pdRouteModal(s.회차, '2호차', s.dog_id); };
+}
+
+/* ------------------------------ 팀장 알림 ------------------------------ */
+
+function pdNoticeHtml(d) {
+  var box = $('#pdNotices');
+  if (!box) return;
+  var list = d.notices || [];
+  if (!list.length) { box.innerHTML = ''; return; }
+  var html = '<div class="card pd-notice"><div class="card-t"><span class="dot"></span>픽드랍 특이사항 알림' +
+    '<span class="spacer"></span><span class="muted">최근 ' + list.length + '건</span></div>';
+  list.forEach(function (n) {
+    html += '<div class="pd-notice-row"><span class="chip ' + (n.읽음 ? 'mini' : 'bad mini') + '">' + esc(String(n.시각).substring(11, 16)) + '</span>' +
+      '<div class="pd-notice-t"><b>' + esc(n.제목) + '</b><div class="muted">' + esc(String(n.본문 || '').split('\n').join(' · ')) + '</div></div>' +
+      (n.읽음 ? '' : '<button class="btn sm" data-pd-read="' + esc(n.알림_id) + '">확인</button>') + '</div>';
+  });
+  html += '</div>';
+  box.innerHTML = html;
+  $$('[data-pd-read]').forEach(function (b) {
+    b.onclick = function () {
+      api('notice_read', { notice_id: b.getAttribute('data-pd-read') }).then(function () { pdLoad(false); }).catch(function () { });
+    };
+  });
+  var newest = list[0];
+  if (newest && newest.알림_id && PD.lastNotice && PD.lastNotice !== newest.알림_id) {
+    toast('팀장 알림: ' + newest.제목, 3600);
+  }
+  if (newest) PD.lastNotice = newest.알림_id;
+}
