@@ -160,6 +160,16 @@ function cacheWrite(key, v) {
 function sameJson(a, b) {
   try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; }
 }
+
+/* 같은 요청이 이미 진행 중이면 그 약속을 재사용한다(중복 호출 제거). */
+var INFLIGHT = {};
+function apiOnce(action, params) {
+  var key = cacheKey(action, params);
+  if (INFLIGHT[key]) return INFLIGHT[key];
+  var p = api(action, params).then(function (d) { delete INFLIGHT[key]; return d; }, function (e) { delete INFLIGHT[key]; throw e; });
+  INFLIGHT[key] = p;
+  return p;
+}
 function cacheBust(prefix) {
   Object.keys(MEM).forEach(function (k) { if (!prefix || k.indexOf(prefix) >= 0) delete MEM[k]; });
   try {
@@ -186,7 +196,7 @@ function swr(action, params, apply, opts) {
     try { apply(hit.v, { cached: true, age: Date.now() - (hit.t || 0) }); painted = true; }
     catch (e) { console.warn('cache paint', e); painted = false; }
   }
-  var p = api(action, params).then(function (d) {
+  var p = apiOnce(action, params).then(function (d) {
     if (!d) return d;
     if (!opts.noStore) cacheWrite(key, d);
     if (painted && sameJson(hit.v, d) && !opts.forcePaint) return d;
@@ -209,22 +219,28 @@ function prefetchCore() {
   if (!state.token || !state.user) return;
   var exec = !!state.user.canExec;
   var list = exec
-    ? [['exec_home', { date: state.date }], ['board', { date: state.date }], ['salon_board', { date: state.date }],
-       ['cart_get', { status: '미결제' }], ['inventory', {}], ['dogs', { q: '' }], ['owners', { q: '' }]]
+    ? [['exec_home', { date: state.date }], ['board', { date: state.date }], ['cart_get', { status: '미결제' }],
+       ['inventory', {}], ['salon_board', { date: state.date }], ['dogs', { q: '' }], ['owners', { q: '' }]]
     : [['board', { date: state.date }], ['cart_get', { status: '미결제' }], ['dogs', { q: '' }]];
   var i = 0;
   var later = (typeof setTimeout === 'function') ? setTimeout : function (fn) { fn(); };
-  function next() {
-    if (i >= list.length) return;
-    var it = list[i++];
+  function one(it) {
     var key = cacheKey(it[0], it[1]);
     var hit = cacheRead(key);
-    if (hit && (Date.now() - (hit.t || 0)) < 45000) { later(next, 0); return; }
-    api(it[0], it[1]).then(function (d) {
+    if (hit && (Date.now() - (hit.t || 0)) < 45000) return;
+    apiOnce(it[0], it[1]).then(function (d) {
       if (d) cacheWrite(key, d);
-    }).catch(function () { }).then(function () { later(next, 40); });
+    }).catch(function () { });
   }
-  later(next, 20);
+  function next() {
+    if (i >= list.length) return;
+    var a = list[i++];
+    var b = list[i]; if (b) i++;
+    one(a);
+    if (b) { later(function () { one(b); }, 120); }
+    later(next, 260);
+  }
+  later(next, 30);
 }
 
 /** 경영총괄 계정이면 경영총괄 홈, 아니면 크루 보드로 들어간다. */
@@ -571,13 +587,16 @@ function viewLogin() {
     api('login', { name: name, pin: pin }).then(function (d) {
       saveToken(d.token);
       state.user = d.user;
-      return api('me', {});
-    }).then(function (me) {
-      state.me = me; state.user = me.user; state.date = todayStr();
+      state.date = todayStr();
       $('#lgErr').textContent = '';
+      /* v1.5.1 — me 를 기다리지 않고 바로 들어간다(첫 화면 4초 단축). me 는 뒤에서 채운다. */
       location.hash = defaultRouteForUser(state.user);
       route();
       prefetchCore();
+      apiOnce('me', {}).then(function (me) {
+        state.me = me;
+        if (me && me.user) state.user = me.user;
+      }).catch(function () { });
     }).catch(function (e) {
       $('#lgGo').disabled = false;
       $('#lgErr').textContent = e.message || '로그인에 실패했습니다.';
