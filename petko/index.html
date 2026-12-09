@@ -3,126 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>펫코웍스 (PETKOWORKS) | PETKODONIA</title>
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="refresh" content="0; url=https://conellion.github.io/petkoworks/">
+<link rel="canonical" href="https://conellion.github.io/petkoworks/">
 <meta name="theme-color" content="#C80808">
-<title>펫코워크 (PETKO WORK)</title>
-<meta name="description" content="펫코도니아 크루 업무 그룹웨어 — 펫코워크 · 알림·채팅·출퇴근·픽드랍">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="펫코워크">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="vendor/leaflet.css?v=1.9.4">
-<link rel="stylesheet" href="styles.css?v=1796784174">
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0B0B0B;color:#fff;
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;text-align:center;padding:24px}
+  .m{font-weight:900;letter-spacing:.18em;color:#C80808;font-size:1.4rem}
+  .k{font-weight:900;font-size:1.1rem;margin-top:.4rem;letter-spacing:.02em}
+  p{color:#bbb;font-size:.9rem;line-height:1.7;margin:.9rem 0 0}
+  a{color:#C80808;text-decoration:none;font-weight:700}
+  a:hover{text-decoration:underline}
+</style>
 </head>
-<body data-app="staff">
-<div id="boot" class="boot"><div class="boot-mark">PETKODONIA</div><div class="boot-sub">ISLAND FOR ALL PET.</div></div>
-
-<header id="hdr" class="hdr" hidden>
-  <button class="hdr-menu" id="btnNav" aria-label="메뉴">☰</button>
-  <a class="brand" href="#/board">
-    <span class="brand-en">PETKO WORK</span>
-    <span class="brand-kr">크루 업무</span>
-  </a>
-  <div class="hdr-right">
-    <span id="hdrDate" class="hdr-date"></span>
-    <button class="hdr-me" id="btnMe"><span id="hdrName"></span></button>
+<body>
+  <div>
+    <div class="m">PETKOWORKS</div>
+    <div class="k">펫코웍스</div>
+    <p>크루 업무 그룹웨어 주소가 새 곳으로 옮겨졌습니다.<br>잠시 후 자동으로 이동합니다.</p>
+    <p><a id="go" href="https://conellion.github.io/petkoworks/">펫코웍스로 이동 →</a></p>
   </div>
-</header>
-
-<nav id="side" class="side" hidden>
-  <div class="side-group" id="sideExec" data-exec-group="1">
-    <div class="side-label">경영</div>
-    <a href="#/exec" data-nav="exec" data-exec="1">경영총괄</a>
-  </div>
-  <div class="side-group">
-    <div class="side-label">오늘</div>
-    <a href="#/chat" data-nav="chat">💬 채팅 · 알림</a>
-    <a href="#/board" data-nav="board">타임라인 보드</a>
-    <a href="#/pickdrop" data-nav="pickdrop">🚐 픽드랍 라이브맵</a>
-    <a href="#/today/checkin" data-nav="checkin">등원·퇴원 체크</a>
-    <a href="#/tasks" data-nav="tasks">내 업무</a>
-    <a href="#/cart" data-nav="cart">장바구니·통합결제</a>
-    <a href="#/handover" data-nav="handover">인수인계</a>
-  </div>
-  <div class="side-group">
-    <div class="side-label">아이들</div>
-    <a href="#/dogs" data-nav="dogs">개체 목록</a>
-    <a href="#/salon" data-nav="salon">펫살롱</a>
-    <a href="#/owners" data-nav="owners">보호자</a>
-    <a href="#/bodycheck" data-nav="bodycheck">멍바디</a>
-    <a href="#/media/board" data-nav="media">4슬롯 상황판</a>
-    <a href="#/capture" data-nav="capture">📹 인앱 촬영</a>
-    <a href="#/training-plan" data-nav="training">🎯 훈련·휴게 배정</a>
-    <a href="#/media/review" data-nav="review" data-lead="1">영상 승인함</a>
-    <a href="#/photogenic" data-nav="photogenic" data-photo="1">⭐ 포토제닉</a>
-    <a href="#/assign" data-nav="assign" data-lead="1">훈련 배정</a>
-    <a href="#/assign/me" data-nav="assignme">내 배정</a>
-  </div>
-  <div class="side-group">
-    <div class="side-label">근무</div>
-    <a href="#/shift" data-nav="shift">근무표</a>
-    <a href="#/shift/me" data-nav="shiftme">내 근무</a>
-    <a href="#/leave/new" data-nav="leave">연차 신청</a>
-    <a href="#/leave/substitute" data-nav="sub">대체자 수락</a>
-    <a href="#/leave/check" data-nav="lcheck" data-lead="1">연차 확인</a>
-    <a href="#/attendance" data-nav="att">근태</a>
-    <a href="#/resign" data-nav="resign">퇴직원</a>
-    <a href="#/supplies" data-nav="supplies">소모품 구매</a>
-  </div>
-  <div class="side-group">
-    <div class="side-label">일지</div>
-    <a href="#/report-form" data-nav="form">업무보고 작성</a>
-    <a href="#/report-form/status" data-nav="fstatus" data-lead="1">제출 현황</a>
-    <a href="#/report-form/close" data-nav="close">마감 Checklist</a>
-  </div>
-  <div class="side-group">
-    <div class="side-label">인사·경영</div>
-    <a href="#/org" data-nav="org">조직도</a>
-    <a href="#/eval" data-nav="eval">인사평가</a>
-    <a href="#/onboarding" data-nav="onboarding">온보딩·OJT</a>
-    <a href="#/billing" data-nav="billing">가격·견적</a>
-    <a href="#/inventory" data-nav="inventory">용품 재고</a>
-    <a href="#/hrcase" data-nav="hrcase" data-admin="1">사안평가</a>
-  </div>
-  <div class="side-group">
-    <div class="side-label">관제</div>
-    <a href="#/admin" data-nav="admin" data-admin="1">경영지원 홈</a>
-    <a href="#/master" data-nav="master" data-master="1">마스터 설계</a>
-    <a href="#/shift/edit" data-nav="shiftedit" data-lead="1">근무표 설정</a>
-  </div>
-  <div class="side-group">
-    <div class="side-label">안내</div>
-    <a href="#/manual" data-nav="manual">📘 기능 설명서</a>
-  </div>
-</nav>
-
-<main id="view" class="view" hidden></main>
-
-<nav id="tabs" class="tabs" hidden>
-  <a href="#/board" data-nav="board"><span class="ti">◧</span><span>오늘</span></a>
-  <a href="#/dogs" data-nav="dogs"><span class="ti">🐾</span><span>아이들</span></a>
-  <a href="#/media/board" data-nav="media"><span class="ti">▤</span><span>4슬롯</span></a>
-  <a href="#/shift/me" data-nav="shiftme"><span class="ti">◷</span><span>근무</span></a>
-  <a href="#/report-form" data-nav="form"><span class="ti">✎</span><span>보고</span></a>
-  <a href="#/more" data-nav="more"><span class="ti">⋯</span><span>더보기</span></a>
-</nav>
-
-<div id="modalRoot"></div>
-<div id="toast" class="toast" hidden></div>
-
-<script src="vendor/leaflet.js?v=1.9.4"></script>
-<script src="config.js?v=1796784174"></script>
-<script src="app.js?v=1796784174"></script>
 <script>
-/* iOS 홈 화면 추가 안내 — 사파리 전체화면 메타 보강 */
-if (window.navigator && window.navigator.standalone !== undefined) {
-  document.documentElement.setAttribute('data-ios', '1');
-}
+(function () {
+  /* 기존 링크의 쿼리스트링·해시(#/exec, #/guardian/토큰 등)를 그대로 넘긴다. */
+  var base = "https://conellion.github.io/petkoworks/";
+  var q = (window.location.search || "") + (window.location.hash || "");
+  var target = base + q;
+  var a = document.getElementById("go");
+  if (a) a.href = target;
+  window.location.replace(target);
+})();
 </script>
 </body>
 </html>
