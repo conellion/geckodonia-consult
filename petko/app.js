@@ -5036,7 +5036,15 @@ function pdDateRow(d) {
     '<button class="btn sm" id="pdRefresh">↻ 새로고침</button></div>';
 }
 
+/** 화면을 다시 그릴 때 Leaflet 인스턴스를 버린다 — DOM 이 새로 만들어져 지도가 유령이 되는 것을 막는다. */
+function pdMapReset() {
+  try { if (PD.map) PD.map.remove(); } catch (e) { }
+  PD.map = null; PD.layer = null; PD.routeLayer = null;
+  PD.mapSig = ''; PD.fitSig = ''; PD.drawn = false; PD.routes = {};
+}
+
 function viewPickdrop() {
+  pdMapReset();
   var v = $('#view');
   v.innerHTML = pageHead('픽드랍 라이브맵', '보호자 집 · 1·2회차 추천경로 · 완료/지연 · 팀장 알림',
     '<a class="btn sm" href="#/cart">미결제 장바구니</a>') +
@@ -5237,7 +5245,9 @@ function pdBindSide(d) {
 /* ------------------------------ 지도 ------------------------------ */
 
 function pdMapInit(d) {
-  if (PD.map || typeof L === 'undefined' || !L.map) return;
+  if (typeof L === 'undefined' || !L.map) return;
+  if (PD.map && (!PD.map._container || !document.body.contains(PD.map._container))) pdMapReset();
+  if (PD.map) return;
   var el = $('#pdMap');
   if (!el || !el.getBoundingClientRect) return;
   try {
@@ -5252,6 +5262,7 @@ function pdMapInit(d) {
       if (!PD.pickFor) return;
       pdSaveCoord(PD.pickFor, e.latlng.lat, e.latlng.lng, '지도 클릭');
     });
+    setTimeout(function () { try { PD.map.invalidateSize(); } catch (e2) { } }, 120);
   } catch (e) { PD.map = null; }
 }
 
@@ -5278,8 +5289,13 @@ function pdMapDraw(d) {
   var sig = PD.round + '|' + visStops.map(function (s) {
     return [s.stop_id, s.상태, s.순번, s.호차, s.lat, s.lng, s.도착예상, s.특이사항].join(':');
   }).join('|') + '#' + (d.center ? d.center.lat : '');
-  if (PD.mapSig === sig && PD.layer) { pdDrawRoutes(d); return; }
+  if (PD.mapSig === sig && PD.layer && PD.drawn) {
+    try { PD.map.invalidateSize(); } catch (e) { }
+    pdDrawRoutes(d);
+    return;
+  }
   PD.mapSig = sig;
+  PD.drawn = true;
   var all = [];
   PD.layer.clearLayers();
   if (d.center && d.center.lat) {
