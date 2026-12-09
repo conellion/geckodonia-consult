@@ -5091,7 +5091,7 @@ function pdPollStop() {
 
 /** 지도를 그리고 데이터를 받는다. quiet=true 면 캐시를 먼저 그리고 조용히 최신화. */
 function pdLoad(quiet) {
-  if (PD.busy) return;
+  /* 라우터가 같은 화면을 두 번 그릴 수 있다 — 진행 중 요청은 apiOnce 가 합치므로 막지 않는다. */
   PD.busy = true;
   swr('pickdrop_map', { date: PD.date }, function (d, meta) {
     if (!d) return;
@@ -5105,6 +5105,8 @@ function pdLoad(quiet) {
 
 function pdRender(d, meta) {
   if (!d) return;
+  /* 화면이 새로 그려져 지도 DOM 이 바뀌었으면 Leaflet 인스턴스를 새로 만든다. */
+  if (PD.map && (!PD.map._container || !document.body.contains(PD.map._container))) pdMapReset();
   var head = $('#pdDateLabel');
   if (head) head.textContent = d.dateLabel;
   var kpi = $('#pdKpi');
