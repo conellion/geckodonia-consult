@@ -5875,6 +5875,8 @@ function pdNoticeHtml(d) {
 
 
 
+
+
 /* ===== v1.6.1 BEGIN ===== */
 /* ============================================================
  * v1.6.1 프론트 (A) — 정식 브랜딩 · iOS PWA · 기능 설명서 · 알림센터 · 채팅
@@ -7816,7 +7818,21 @@ function v161ExecWrap() {
           (v.다음 ? ' → ' + esc(v.다음.개체) + (v.다음.eta분 ? ' ' + v.다음.eta분 + '분' : '') : '') + '</span>';
       }).join('') + '</div>';
       box.innerHTML = html;
-    }).catch(function () { if (box) box.innerHTML = '<div class="card-t"><span class="dot"></span>🚗 픽드랍 운행</div><div class="muted">운행 정보를 불러오지 못했습니다.</div>'; });
+    }).catch(function () {
+      setTimeout(function () {
+        api('drive_positions', { date: todayStr() }).then(function (d) {
+          var veh = (d && d.vehicles) || [];
+          if (!box) return;
+          box.innerHTML = '<div class="card-t"><span class="dot"></span>🚗 픽드랍 운행' +
+            '<span class="spacer"></span><a class="btn sm" href="#/pickdrop">라이브맵</a></div>' +
+            (veh.length ? '<div class="row">' + veh.map(function (v) {
+              return '<span class="chip ' + (v.운행중 ? 'ok' : 'mini') + '">🚗 ' + esc(v.호차) + ' · ' + esc(v.담당자) + '</span>';
+            }).join('') + '</div>' : '<div class="muted">오늘 운행 기록이 없습니다.</div>');
+        }).catch(function () {
+          if (box) box.innerHTML = '<div class="card-t"><span class="dot"></span>🚗 픽드랍 운행</div><div class="muted">운행 정보를 불러오지 못했습니다. 새로고침해 주세요.</div>';
+        });
+      }, 1500);
+    });
   }, 0);
 }
 
