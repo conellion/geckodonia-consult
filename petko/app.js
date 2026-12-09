@@ -5267,6 +5267,22 @@ function pdMapDraw(d) {
     }
     return;
   }
+  /* 같은 좌표에 픽업·드랍 핀이 겹치면 드랍 핀을 살짝 비켜 놓는다(30m). */
+  var seenAt = {};
+  function pinLatLng(s) {
+    var lat = pdNum(s.lat), lng = pdNum(s.lng);
+    if (lat === null || lng === null) return null;
+    var key = lat.toFixed(5) + ',' + lng.toFixed(5);
+    if (s.구분 === '드랍' && seenAt[key]) { lat = lat - 0.00032; lng = lng + 0.00032; }
+    seenAt[key] = true;
+    return [lat, lng];
+  }
+  /* 폴링(20초)마다 마커를 새로 만들면 팝업이 닫히고 깜빡인다 — 바뀐 게 없으면 그대로 둔다. */
+  var sig = (d.stops || []).map(function (s) {
+    return [s.stop_id, s.상태, s.순번, s.호차, s.lat, s.lng, s.도착예상, s.특이사항].join(':');
+  }).join('|') + '#' + (d.center ? d.center.lat : '');
+  if (PD.mapSig === sig && PD.layer) { pdDrawRoutes(d); return; }
+  PD.mapSig = sig;
   var all = [];
   PD.layer.clearLayers();
   if (d.center && d.center.lat) {
@@ -5278,8 +5294,9 @@ function pdMapDraw(d) {
     all.push([d.center.lat, d.center.lng]);
   }
   (d.stops || []).forEach(function (s) {
-    var lat = pdNum(s.lat), lng = pdNum(s.lng);
-    if (lat === null || lng === null) return;
+    var ll = pinLatLng(s);
+    if (!ll) return;
+    var lat = ll[0], lng = ll[1];
     var color = PD_VEH_COLOR[s.호차] || '#9B9B9B';
     var label = s.순번 ? String(s.순번) : (s.구분 === '드랍' ? 'D' : 'P');
     var mk = L.marker([lat, lng], {
@@ -5290,10 +5307,15 @@ function pdMapDraw(d) {
     all.push([lat, lng]);
   });
   pdDrawRoutes(d);
-  try {
-    if (all.length > 1) PD.map.fitBounds(all, { padding: [30, 30], maxZoom: 15 });
-    else if (all.length === 1) PD.map.setView(all[0], 14);
-  } catch (e) { }
+  /* 집 목록이 바뀐 첫 렌더에서만 화면을 맞춘다(운행자가 확대해 둔 화면을 되돌리지 않는다). */
+  var fitKey = all.length + ':' + (all.length ? all[0].join(',') + ':' + all[all.length - 1].join(',') : '');
+  if (PD.fitSig !== fitKey) {
+    PD.fitSig = fitKey;
+    try {
+      if (all.length > 1) PD.map.fitBounds(all, { padding: [30, 30], maxZoom: 15 });
+      else if (all.length === 1) PD.map.setView(all[0], 14);
+    } catch (e) { }
+  }
 }
 
 function pdPopupHtml(s) {
@@ -5437,7 +5459,8 @@ function pdGeoRun(d) {
     var a = m.주소;
     if (!a || seen[a]) return;
     seen[a] = true;
-    if (PD.geoDone[a]) return;
+    /* 실패한 주소도 2분 뒤에는 다시 시도한다(Nominatim 일시 오류 대비). */
+    if (PD.geoDone[a] && (Date.now() - PD.geoDone[a]) < 120000) return;
     if (local[a]) send.push({ 주소: a, lat: local[a].lat, lng: local[a].lng, 출처: '캐시' });
     else todo.push(a);
   });
@@ -5458,7 +5481,7 @@ function pdGeoRun(d) {
       return;
     }
     var a = batch[idx++];
-    PD.geoDone[a] = 1;
+    PD.geoDone[a] = Date.now();
     pdNominatim(a).then(function (r) {
       if (r) { got.push({ 주소: a, lat: r.lat, lng: r.lng, 정확도: r.정확도, 출처: 'Nominatim' }); pdGeoRemember(a, r.lat, r.lng); }
       setTimeout(next, 1100);
