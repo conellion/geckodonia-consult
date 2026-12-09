@@ -82,6 +82,8 @@ function api(action, params) {
       throw new ApiError(j.code, j.error || '오류가 발생했습니다.');
     }
     state.token = state.token || '';
+    /* v1.5.1 — 쓰기 액션이면 화면 캐시를 전부 버려서 다음 그리기가 새 값을 바로 보여준다. */
+    if (WRITE_ACTIONS[action]) cacheBust('');
     return j.data;
   });
 }
@@ -98,10 +100,144 @@ function guard(promise) {
   }).catch(function (e) { console.warn(e); return null; });
 }
 
+/* ------------------------------ v1.5.1 즉시 렌더 캐시 (Stale-While-Revalidate) ------------------------------
+ * 탭을 누르면 localStorage/메모리에 있는 지난 데이터를 "즉시(0ms)" 그리고,
+ * 백그라운드에서 최신을 받아 값이 바뀌었을 때만 다시 그린다. 스피너로 화면을 막지 않는다. */
+var MEM = {};
+var CACHE_VER = 'v151_1';
+var CACHE_MAX_AGE = 1000 * 60 * 60 * 6;   // 6시간 지난 값은 그리지 않는다
+
+/** 쓰기(저장·결제·상태변경) 액션 — 성공하면 화면 캐시를 비운다. */
+var WRITE_ACTIONS = {
+  cart_add: 1, cart_update: 1, cart_pay: 1, cart_cancel: 1, service_use: 1, service_today: 1,
+  salon_book: 1, salon_status: 1, salon_record_save: 1, salon_consent_save: 1, salon_remind: 1,
+  issue_save: 1, issue_review: 1, stock_move: 1, inventory_save: 1,
+  master_save: 1, master_delete: 1, settings_save: 1, price_save: 1,
+  body_save: 1, session_check: 1, media_save: 1, media_review: 1, media_upload: 1, media_approve: 1,
+  media_feedback: 1, photogenic_set: 1, report_save: 1, report_approve: 1, report_send: 1,
+  leave_new: 1, leave_confirm: 1, leave_assign: 1, leave_substitute_answer: 1,
+  supply_save: 1, supply_review: 1, resign_save: 1, resign_review: 1, briefing_save: 1,
+  dog_save: 1, owner_save: 1, staff_save: 1, shift_save: 1, board_role: 1, board_assign: 1,
+  task_toggle: 1, form_save: 1, form_review: 1, close_confirm: 1, close_save: 1, attendance_mark: 1,
+  assign_save: 1, training_save: 1, handover_save: 1, onboarding_save: 1, peer_save: 1, company_save: 1,
+  narrative_save: 1, voc_save: 1, quote_save: 1, quote_pay: 1, eval_period_set: 1, eval_discipline: 1
+};
+
+function cacheUser() {
+  return String((state.user && (state.user.staff_id || state.user.이름)) || 'anon');
+}
+function cacheKey(action, params) {
+  return 'pk' + CACHE_VER + ':' + cacheUser() + ':' + action + ':' + JSON.stringify(params || {});
+}
+function cacheRead(key) {
+  if (MEM[key]) return MEM[key];
+  try {
+    var raw = localStorage.getItem(key);
+    if (!raw) return null;
+    var o = JSON.parse(raw);
+    if (!o || o.v === undefined || o.v === null) return null;
+    if (o.t && (Date.now() - o.t) > CACHE_MAX_AGE) { localStorage.removeItem(key); return null; }
+    MEM[key] = o;
+    return o;
+  } catch (e) { return null; }
+}
+function cacheWrite(key, v) {
+  var o = { t: Date.now(), v: v };
+  MEM[key] = o;
+  try {
+    localStorage.setItem(key, JSON.stringify(o));
+  } catch (e) {
+    /* 용량 초과 — 이전 캐시를 비우고 한 번 더 */
+    try {
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf('pk') === 0) localStorage.removeItem(k);
+      });
+      MEM = {};
+      localStorage.setItem(key, JSON.stringify(o));
+    } catch (e2) { }
+  }
+}
+function sameJson(a, b) {
+  try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; }
+}
+function cacheBust(prefix) {
+  Object.keys(MEM).forEach(function (k) { if (!prefix || k.indexOf(prefix) >= 0) delete MEM[k]; });
+  try {
+    Object.keys(localStorage).forEach(function (k) {
+      if (k.indexOf('pk') === 0 && (!prefix || k.indexOf(prefix) >= 0)) localStorage.removeItem(k);
+    });
+  } catch (e) { }
+}
+
+/** 액션 이름이 들어간 캐시를 모두 버린다(쓰기 직후 화면 갱신용). */
+function cacheBustAction(action) { cacheBust(':' + action + ':'); }
+
+/**
+ * swr(action, params, apply, opts)
+ *  - 캐시가 있으면 apply(데이터, {cached:true}) 를 동기(0ms)로 먼저 호출
+ *  - 이어서 api() 로 최신을 받아 바뀐 경우에만 apply(데이터, {cached:false})
+ */
+function swr(action, params, apply, opts) {
+  opts = opts || {};
+  var key = cacheKey(action, params);
+  var hit = opts.noStore ? null : cacheRead(key);
+  var painted = false;
+  if (hit) {
+    try { apply(hit.v, { cached: true, age: Date.now() - (hit.t || 0) }); painted = true; }
+    catch (e) { console.warn('cache paint', e); painted = false; }
+  }
+  var p = api(action, params).then(function (d) {
+    if (!d) return d;
+    if (!opts.noStore) cacheWrite(key, d);
+    if (painted && sameJson(hit.v, d) && !opts.forcePaint) return d;
+    try { apply(d, { cached: false, age: 0 }); } catch (e2) { console.error(e2); }
+    return d;
+  });
+  p.catch(function (e) {
+    if (e instanceof ApiError) {
+      if (e.code === 'no_api') { renderSetup(); return; }
+      toast(e.message);
+    } else if (e) {
+      toast('연결 실패: ' + (e.message || e));
+    }
+  });
+  return p;
+}
+
+/** 로그인 직후 주요 탭을 조용히 데워 둔다 — 다음 탭 클릭이 0ms 가 되도록. */
+function prefetchCore() {
+  if (!state.token || !state.user) return;
+  var exec = !!state.user.canExec;
+  var list = exec
+    ? [['exec_home', { date: state.date }], ['board', { date: state.date }], ['salon_board', { date: state.date }],
+       ['cart_get', { status: '미결제' }], ['inventory', {}], ['dogs', { q: '' }], ['owners', { q: '' }]]
+    : [['board', { date: state.date }], ['cart_get', { status: '미결제' }], ['dogs', { q: '' }]];
+  var i = 0;
+  var later = (typeof setTimeout === 'function') ? setTimeout : function (fn) { fn(); };
+  function next() {
+    if (i >= list.length) return;
+    var it = list[i++];
+    var key = cacheKey(it[0], it[1]);
+    var hit = cacheRead(key);
+    if (hit && (Date.now() - (hit.t || 0)) < 45000) { later(next, 0); return; }
+    api(it[0], it[1]).then(function (d) {
+      if (d) cacheWrite(key, d);
+    }).catch(function () { }).then(function () { later(next, 40); });
+  }
+  later(next, 20);
+}
+
+/** 경영총괄 계정이면 경영총괄 홈, 아니면 크루 보드로 들어간다. */
+function defaultRouteForUser(user) {
+  if (user && (user.canExec === true || user.역할 === '경영총괄')) return '#/exec';
+  return '#/board';
+}
+
 /* ------------------------------ auth ------------------------------ */
 function signOut(silent) {
   state.token = ''; state.user = null; state.me = null;
   localStorage.removeItem('petko_token');
+  try { cacheBust(''); } catch (e) { }
   location.hash = '#/login';
   if (!silent) toast('로그아웃되었습니다.');
 }
@@ -117,7 +253,12 @@ function boot() {
   state.token = saved;
   api('me', {}).then(function (d) {
     state.user = d.user; state.me = d;
-    hideBoot(); route();
+    hideBoot();
+    if (!location.hash || location.hash === '#' || location.hash === '#/' || location.hash === '#/login') {
+      location.hash = defaultRouteForUser(state.user);
+    }
+    route();
+    prefetchCore();
   }).catch(function (e) {
     hideBoot();
     if (e.code === 'no_api') renderSetup();
@@ -153,21 +294,32 @@ function paintShell(user) {
   if (!user) return;
   $('#hdrName').textContent = user.호칭 || user.이름;
   $('#hdrDate').textContent = dateKo(state.date);
+  var eg = $('#sideExec');
+  if (eg) eg.style.display = user.canExec ? '' : 'none';
+  var t0 = $('#tabs a[data-nav="board"]');
+  if (t0) {
+    if (user.canExec) { t0.setAttribute('href', '#/exec'); t0.setAttribute('data-nav2', 'exec'); t0.querySelector('span:last-child').textContent = '경영'; }
+    else { t0.setAttribute('href', '#/board'); t0.removeAttribute('data-nav2'); }
+  }
   $$('#side a').forEach(function (a) {
     var lead = a.getAttribute('data-lead'), admin = a.getAttribute('data-admin'), photo = a.getAttribute('data-photo');
-    var master = a.getAttribute('data-master');
+    var master = a.getAttribute('data-master'), exec = a.getAttribute('data-exec');
     a.style.display = (lead && !user.canLead) || (admin && !user.canAdmin) || (photo && !user.canPhoto) ||
-      (master && !user.canMaster) ? 'none' : '';
+      (master && !user.canMaster) || (exec && !user.canExec) ? 'none' : '';
   });
 }
 
 function setNav(key) {
-  $$('[data-nav]').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-nav') === key); });
+  $$('[data-nav]').forEach(function (a) {
+    a.classList.toggle('on', a.getAttribute('data-nav') === key || a.getAttribute('data-nav2') === key);
+  });
 }
 
 /* ------------------------------ router ------------------------------ */
 var routes = [
   [/^#?\/?login$/, viewLogin, 'login'],
+  [/^#\/exec\/?$/, viewExec, 'exec'],
+  [/^#\/ceo\/?$/, viewExec, 'exec'],
   [/^#\/salon\/stats\/?$/, viewSalonStats, 'salon'],
   [/^#\/salon\/?$/, viewSalon, 'salon'],
   [/^#\/cart\/?$/, viewCart, 'cart'],
@@ -224,7 +376,11 @@ var routes = [
 ];
 
 function route() {
-  var hash = location.hash || '#/board';
+  var hash = location.hash || '';
+  if (!hash || hash === '#' || hash === '#/' || hash.indexOf('#/') !== 0) {
+    hash = defaultRouteForUser(state.user);
+    location.hash = hash;
+  }
   for (var i = 0; i < routes.length; i++) {
     var m = hash.match(routes[i][0]);
     if (m) {
@@ -241,7 +397,7 @@ function route() {
       return;
     }
   }
-  location.hash = '#/board';
+  location.hash = defaultRouteForUser(state.user);
 }
 
 /* ------------------------------ shared ui ------------------------------ */
@@ -419,8 +575,9 @@ function viewLogin() {
     }).then(function (me) {
       state.me = me; state.user = me.user; state.date = todayStr();
       $('#lgErr').textContent = '';
-      location.hash = '#/board';
+      location.hash = defaultRouteForUser(state.user);
       route();
+      prefetchCore();
     }).catch(function (e) {
       $('#lgGo').disabled = false;
       $('#lgErr').textContent = e.message || '로그인에 실패했습니다.';
@@ -430,6 +587,94 @@ function viewLogin() {
   $('#lgPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
   $('#lgName').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#lgPin').focus(); });
   $('#lgApi').onclick = function (e) { e.preventDefault(); renderSetup(); };
+}
+
+/* ------------------------------ 0. 경영총괄 홈 (exec) ------------------------------ */
+function execKpi(label, value, sub, alert, href) {
+  var inner = '<div class="k">' + esc(label) + '</div><div class="v">' + esc(value) + '</div>' +
+    (sub ? '<div class="muted small">' + esc(sub) + '</div>' : '');
+  var cls = 'stat' + (alert ? ' alert' : '');
+  return href ? '<a class="' + cls + '" href="' + esc(href) + '" style="display:block;text-decoration:none">' + inner + '</a>'
+              : '<div class="' + cls + '">' + inner + '</div>';
+}
+
+function execPaint(d, meta) {
+  if (!d || !d.date) return;
+  var box = $('#exRoot');
+  if (!box) return;
+  var s = d.매출 || {}, u = d.미결제 || {}, o = d.운영 || {}, p = d.대기 || {}, st = d.재고 || {}, br = d.브리핑 || {};
+  var de = o.등원 || {}, sa = o.펫살롱 || {}, is = o.이슈 || {}, md = o.영상 || {}, mb = o.멍바디 || {}, rp = o.보고 || {};
+  var html = '';
+
+  /* 1) 오늘 매출 · 미결제 */
+  html += '<div class="grid g4" style="margin-bottom:12px">' +
+    execKpi('오늘 실결제', money(s.실결제) + '원', '정가 ' + money(s.정가) + ' · 할인 ' + money(s.할인), false, '#/cart') +
+    execKpi('결제 건수', s.건수 + '건', (s.수단 && s.수단.length) ? s.수단.map(function (x) { return x.수단 + ' ' + money(x.금액); }).join(' · ') : '오늘 결제 없음', false, '#/pay') +
+    execKpi('미결제', money(u.합계) + '원', u.건수 + '건 · 보호자 ' + u.보호자수 + '명' + (u.가장오래된 ? ' · ' + u.가장오래된 + '부터' : ''), u.건수 > 0, '#/cart') +
+    execKpi('결재·확인 대기', p.총 + '건', (p.항목 || []).map(function (x) { return x.label + ' ' + x.n; }).join(' · ') || '대기 없음', p.총 > 0) +
+    '</div>';
+
+  /* 2) 당일 운영 */
+  html += '<div class="card"><div class="card-t"><span class="dot"></span>오늘 운영' +
+    '<span class="chip' + (meta && meta.cached ? '' : ' ok') + '" style="margin-left:auto">' + (meta && meta.cached ? '캐시 · 즉시' : '실시간') + '</span></div>' +
+    '<div class="row" style="gap:6px;flex-wrap:wrap">' +
+    '<a class="chip ok" href="#/today/checkin">등원 ' + de.입실 + '/' + de.예정 + '</a>' +
+    '<a class="chip" href="#/today/checkin">유치원 ' + de.유치원 + ' · 호텔 ' + de.호텔 + '</a>' +
+    (de.미등원 ? '<span class="chip warn">미등원 ' + de.미등원 + '</span>' : '') +
+    (de.지연 ? '<span class="chip warn">지연 ' + de.지연 + '</span>' : '') +
+    '<a class="chip ' + (sa.남음 ? 'warn' : '') + '" href="#/salon">펫살롱 ' + sa.완료 + '/' + sa.건수 + (sa.남음 ? ' · 남음 ' + sa.남음 : '') + (sa.노쇼 ? ' · 노쇼 ' + sa.노쇼 : '') + '</a>' +
+    '<a class="chip ' + (is.높음 ? 'bad' : (is.열림 ? 'warn' : 'ok')) + '" href="#/dogs">이슈 ' + (is.열림 + is.확인) + (is.높음 ? ' (높음 ' + is.높음 + ')' : '') + '</a>' +
+    '<a class="chip ' + (md.미승인 ? 'warn' : 'ok') + '" href="#/media/review">영상 미승인 ' + md.미승인 + '</a>' +
+    '<a class="chip ' + (md.미촬영 ? 'warn' : '') + '" href="#/media/board">4슬롯 누락 ' + md.미촬영 + '</a>' +
+    '<a class="chip ' + (mb.미체크 ? 'warn' : 'ok') + '" href="#/bodycheck">멍바디 ' + mb.미체크 + '/' + mb.대상 + '</a>' +
+    '<a class="chip ' + (rp.미제출 ? 'warn' : 'ok') + '" href="#/report-form/status">보고 미제출 ' + rp.미제출 + '/' + rp.대상 + '</a>' +
+    '</div></div>';
+
+  /* 3) 결재 대기 + 재고 */
+  html += '<div class="grid g2" style="margin-top:12px">';
+  html += '<div class="card"><div class="card-t"><span class="dot"></span>결재·확인 대기 <span class="muted">' + p.총 + '건</span></div>' +
+    ((p.항목 || []).length ? '<div class="row" style="gap:6px;flex-wrap:wrap">' + p.항목.map(function (x) {
+      return '<a class="chip warn" href="' + esc(x.hash) + '">' + esc(x.label) + ' ' + x.n + '</a>';
+    }).join('') + '</div>' : '<div class="muted small">대기 중인 결재가 없습니다.</div>') + '</div>';
+  html += '<div class="card"><div class="card-t"><span class="dot"></span>재고 부족·위험 <span class="muted">' + (st.부족 + st.위험) + '건</span></div>' +
+    ((st.품목 || []).length ? '<div class="row" style="gap:6px;flex-wrap:wrap">' + st.품목.map(function (x) {
+      return '<a class="chip ' + (x.상태 === '위험' ? 'bad' : 'warn') + '" href="#/inventory">' + esc(x.품목명) + ' ' + x.현재고 + '/' + x.안전재고 + '</a>';
+    }).join('') + '</div>' : '<div class="muted small">부족 품목이 없습니다. 재고액 ' + money(st.총재고액) + '원</div>') + '</div>';
+  html += '</div>';
+
+  /* 4) 팀장 일일업무 브리핑 */
+  html += '<div class="card" style="margin-top:12px"><div class="card-t"><span class="dot" style="background:' + (br.완료 ? '#2E7D32' : '#B26A00') + '"></span>팀장 일일업무 브리핑' +
+    '<span class="chip ' + (br.완료 ? 'ok' : 'warn') + '" style="margin-left:auto">' +
+    (br.완료 ? '완료 · ' + esc(br.작성자 || '') + ' ' + esc(String(br.완료시각 || '').substring(11, 16)) : (br.지연 ? '기준 ' + esc(br.기준시각) + ' 지남' : '기준 ' + esc(br.기준시각 || '07:40'))) + '</span></div>' +
+    '<div class="muted small" style="margin-bottom:6px">' + esc(br.요약 || '자동 요약 없음') + '</div>' +
+    (br.본문 ? '<div style="white-space:pre-wrap;line-height:1.55;font-size:14px;max-height:190px;overflow:auto">' + esc(br.본문) + '</div>'
+             : '<div class="muted">아직 오늘 브리핑이 등록되지 않았습니다. <a href="#/board">타임라인 보드</a>에서 작성하세요.</div>') +
+    '</div>';
+
+  /* 5) 바로가기 */
+  html += '<div class="card" style="margin-top:12px"><div class="card-t"><span class="dot"></span>바로가기</div>' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap">' + (d.바로가기 || []).map(function (x) {
+      return '<a class="btn sm" href="' + esc(x.hash) + '">' + esc(x.icon) + ' ' + esc(x.label) +
+        (x.badge ? ' <span class="chip mini">' + esc(x.badge) + '</span>' : '') + '</a>';
+    }).join('') + '</div></div>';
+
+  box.innerHTML = html;
+}
+
+function viewExec() {
+  if (!(state.user && state.user.canExec)) {
+    $('#view').innerHTML = pageHead('경영총괄', '권한이 없습니다') +
+      '<div class="empty">이 화면은 <b>경영지원 · 센터장 · 대표 · 대표원장</b> 전용입니다.</div>';
+    return;
+  }
+  var v = $('#view');
+  v.innerHTML = pageHead('경영총괄', dateKo(state.date) + ' · 오늘 매출·운영·결재를 한 화면에',
+    dateNav('exDate', state.date) + '<button class="btn sm" id="exReload">새로고침</button>') +
+    '<div id="exRoot"><div class="empty">불러오는 중…</div></div>';
+  bindDateNav('exDate', viewExec);
+  var rl = $('#exReload');
+  if (rl) rl.onclick = function () { cacheBustAction('exec_home'); viewExec(); toast('새로 불러왔습니다'); };
+  swr('exec_home', { date: state.date }, execPaint);
 }
 
 /* ------------------------------ 1. 타임라인 보드 ------------------------------ */
@@ -469,7 +714,7 @@ function viewBoard() {
     '<div id="bStats" class="grid g4" style="margin-bottom:12px"></div>' +
     '<div id="bDuty"></div><div id="bMed"></div><div id="bBody"><div class="empty">불러오는 중…</div></div>';
   bindDateNav('bDate', viewBoard);
-  api('board', { date: state.date }).then(function (d) {
+  swr('board', { date: state.date }, function (d) {
     if (!d) return;
     boardPaint(d);
   });
@@ -977,7 +1222,7 @@ function viewBoardAssign() {
   var v = $('#view');
   v.innerHTML = pageHead('블록 재배정', '미배정·지연 블록을 크루에게 배정', dateNav('baDate', state.date)) + '<div id="baBody" class="empty">불러오는 중…</div>';
   bindDateNav('baDate', viewBoardAssign);
-  api('board', { date: state.date }).then(function (d) {
+  swr('board', { date: state.date }, function (d) {
     if (!d) return;
     var targets = d.blocks.filter(function (b) { return b.상태 === '미배정' || b.상태 === '지연' || !b.staff_id; });
     var html = '<div class="card"><div class="card-t"><span class="dot"></span>미배정·지연 ' + targets.length + '건</div>';
@@ -1051,7 +1296,7 @@ function viewDogs() {
     '<div class="row" style="gap:8px"><input id="dogQ" type="text" placeholder="이름·견종 검색" style="width:170px">' +
     '<a class="btn sm primary" href="#/dogs/new">+ 개체 등록</a></div>') + '<div id="dgBody" class="empty">불러오는 중…</div>';
   var load = function () {
-    api('dogs', { q: $('#dogQ').value }).then(function (d) {
+    swr('dogs', { q: $('#dogQ').value }, function (d) {
       if (!d) return;
       var html = '<div class="grid g3">';
       d.dogs.forEach(function (x) {
@@ -1516,7 +1761,7 @@ function viewOwners() {
     '<div class="row" style="gap:8px"><input id="owQ" type="text" placeholder="이름·연락처 검색" style="width:170px">' +
     '<a class="btn sm primary" href="#/owners/new">+ 보호자 등록</a></div>') + '<div id="owBody" class="empty">불러오는 중…</div>';
   var load = function () {
-    api('owners', { q: $('#owQ').value }).then(function (d) {
+    swr('owners', { q: $('#owQ').value }, function (d) {
       if (!d) return;
       var html = '<div class="grid g2">';
       d.owners.forEach(function (o) {
@@ -3863,7 +4108,7 @@ function viewSalon() {
     '<button class="btn sm" data-sv="month">월</button>' +
     '</div><div id="salonBody" class="empty">불러오는 중…</div>';
   var load = function () {
-    api('salon_board', { date: SV.date, view: SV.view }).then(function (d) {
+    swr('salon_board', { date: SV.date, view: SV.view }, function (d) {
       if (!d) return;
       salonRender(d);
     }).catch(function (e) { $('#salonBody').outerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
@@ -4221,7 +4466,7 @@ function viewCart() {
   $('#ctToday').onclick = function () { CART_TAB = 'today'; loadToday(); };
   $('#cartNew').onclick = function () { cartAddModal(); };
   var loadCart = function () {
-    guard(api('cart_get', { status: '미결제' })).then(function (d) {
+    swr('cart_get', { status: '미결제' }, function (d) {
       var html = '<div class="grid g3" style="margin-bottom:10px">' + stat('미결제 건', d.total.건수) +
         stat('정가 합계', money(d.total.정가) + '원') + stat('받을 금액', money(d.total.합계) + '원') + '</div>';
       if (!d.groups.length) html += '<div class="empty">미결제 항목이 없습니다. 완납 전 항목은 날짜가 지나도 여기에 남습니다.</div>';
@@ -4317,7 +4562,7 @@ function cartAddModal() {
 }
 
 function cartEditModal(cartId) {
-  guard(api('cart_get', { status: '미결제' })).then(function (d) {
+  swr('cart_get', { status: '미결제' }, function (d) {
     var line = null;
     d.groups.forEach(function (g) { g.dogs.forEach(function (dg) { dg.lines.forEach(function (l) { if (l.cart_id === cartId) line = l; }); }); });
     if (!line) return;
@@ -4338,7 +4583,7 @@ function cartEditModal(cartId) {
 }
 
 function cartPayModal(ownerId) {
-  guard(api('cart_get', { status: '미결제', owner_id: ownerId })).then(function (d) {
+  swr('cart_get', { status: '미결제', owner_id: ownerId }, function (d) {
     if (!d.lines.length) { toast('결제할 항목이 없습니다'); return; }
     var html = '<h3>통합결제</h3><div class="muted">' + esc(d.lines[0].보호자) + ' · ' + d.lines.length + '건</div>' +
       '<div class="pay-lines">' + d.lines.map(function (l) {
@@ -4383,7 +4628,7 @@ function viewInventory() {
   v.innerHTML = pageHead('용품 재고', '현재고·안전재고·입출고 이력 · 부족 경고',
     (isMaster() ? '<a class="btn sm" href="#/master?table=sku">재고 마스터</a>' : '')) +
     '<div id="invBody" class="empty">불러오는 중…</div>';
-  guard(api('inventory', {})).then(function (d) {
+  swr('inventory', {}, function (d) {
     var html = '<div class="grid g4" style="margin-bottom:10px">' + stat('품목', d.summary.품목수) +
       stat('부족', d.summary.부족, d.summary.부족 > 0) + stat('위험', d.summary.위험, d.summary.위험 > 0) +
       stat('재고액', money(d.summary.총재고액) + '원') + '</div>';
@@ -4441,7 +4686,7 @@ function viewMaster() {
   v.innerHTML = pageHead('마스터 설계', '코드 수정 없이 가격·할인·미용요금·재고·운영 설정을 관리합니다',
     '<button class="btn sm primary" id="msAdd">+ 항목 추가</button>') +
     '<div class="row" id="msTabs" style="gap:6px;margin-bottom:10px"></div><div id="msBody" class="empty">불러오는 중…</div>';
-  guard(api('master_schema', {})).then(function (d) {
+  swr('master_schema', {}, function (d) {
     $('#msTabs').innerHTML = d.tables.map(function (t) {
       return '<button class="btn sm' + (t.key === MASTER_TABLE ? ' primary' : '') + '" data-tab="' + esc(t.key) + '">' + esc(t.label) + '</button>';
     }).join('');
@@ -4453,7 +4698,7 @@ function viewMaster() {
   $('#msAdd').onclick = function () { masterEditModal(null, null); };
 }
 function loadMaster() {
-  guard(api('master_list', { table: MASTER_TABLE })).then(function (d) {
+  swr('master_list', { table: MASTER_TABLE }, function (d) {
     var cols = d.cols.slice(0, 8);
     var html = '<div class="card"><div class="card-t"><span class="dot"></span>' + esc(d.label) + ' <span class="muted">' + d.total + '행</span></div>' +
       '<div style="overflow:auto"><table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c.label) + '</th>'; }).join('') + '<th></th></tr></thead><tbody>';
