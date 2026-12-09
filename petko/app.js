@@ -5839,6 +5839,8 @@ function pdNoticeHtml(d) {
 
 
 
+
+
 /* ===== v1.6.1 BEGIN ===== */
 /* ============================================================
  * v1.6.1 프론트 (A) — 정식 브랜딩 · iOS PWA · 기능 설명서 · 알림센터 · 채팅
@@ -6317,9 +6319,9 @@ routes.push([/^#\/chat\/?(?:\?[^]*)?$/, viewChat, 'chat']);
   var groups = side.querySelectorAll('.side-group');
   if (!groups.length) return;
   /* '오늘' 그룹 맨 앞에 채팅, '인사·경영' 뒤에 설명서 */
-  groups[0].insertAdjacentHTML('afterbegin', '<a href="#/chat" data-nav="chat">💬 채팅</a>');
+  if (!side.querySelector('a[href="#/chat"]')) groups[0].insertAdjacentHTML('afterbegin', '<a href="#/chat" data-nav="chat">💬 채팅</a>');
   var last = groups[groups.length - 1];
-  last.insertAdjacentHTML('beforeend', '<a href="#/manual" data-nav="manual">📘 기능 설명서</a>');
+  if (!side.querySelector('a[href="#/manual"]')) last.insertAdjacentHTML('beforeend', '<a href="#/manual" data-nav="manual">📘 기능 설명서</a>');
 })();
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -7468,7 +7470,7 @@ routes.push([/^#\/training-plan\/?$/, viewTrainingPlan, 'training']);
   var side = document.querySelector('#side');
   if (side) {
     var groups = side.querySelectorAll('.side-group');
-    if (groups[1]) {
+    if (groups[1] && !side.querySelector('a[href="#/capture"]')) {
       groups[1].insertAdjacentHTML('beforeend', '<a href="#/capture" data-nav="capture">📹 인앱 촬영</a>' +
         '<a href="#/training-plan" data-nav="training">🎯 훈련·휴게 배정</a>');
     }
@@ -8464,7 +8466,7 @@ routes.push([/^#\/coupon\/?$/, viewCoupon, 'coupon']);
   var side = document.querySelector('#side');
   if (!side) return;
   var groups = side.querySelectorAll('.side-group');
-  if (groups[3]) groups[3].insertAdjacentHTML('beforeend',
+  if (groups[3] && !side.querySelector('a[href="#/voucher"]')) groups[3].insertAdjacentHTML('beforeend',
     '<a href="#/voucher" data-nav="voucher">🎟 바우처·회차권</a><a href="#/coupon" data-nav="coupon">🏷 인앱 쿠폰</a>');
 })();
 
