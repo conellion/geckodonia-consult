@@ -5841,6 +5841,28 @@ function pdNoticeHtml(d) {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* ===== v1.6.1 BEGIN ===== */
 /* ============================================================
  * v1.6.1 프론트 (A) — 정식 브랜딩 · iOS PWA · 기능 설명서 · 알림센터 · 채팅
@@ -6354,6 +6376,7 @@ function v161GuardianView(tok) {
       '<div class="g-actions"><button class="btn sm" id="gGuide">📘 이용 가이드</button>' +
       '<button class="btn sm ghost" id="gInstall">📱 홈 화면에 추가</button>' +
       '<span class="chip ver-badge">v' + esc(v161Version()) + '</span></div></div>' +
+      '<div id="gTrack"></div>' +
       '<div class="gn-tabs" id="gnTabs"><button class="on" data-gtab="note">📋 알림장</button>' +
       '<button data-gtab="store">🛍️ 스토어</button>' +
       '<button data-gtab="chat">💬 상담 채팅</button></div>' +
@@ -6385,6 +6408,7 @@ function v161GuardianView(tok) {
       tabs[i].onclick = function () { v161GuardianTab(this.getAttribute('data-gtab')); };
     }
     v161GuardianStore();
+    v161GuardianTrackLoop();
     v161GuardianBenefits();
     v161GuardianPays();
     v161GuardianChat(true);
@@ -6412,6 +6436,39 @@ function v161GuardianTab(key) {
   }
   if (key === 'store') v161GuardianPb();
   if (key === 'chat') v161GuardianChat(false);
+}
+
+/* ---------------- 실시간 픽드랍 안내 배너 ---------------- */
+
+var GTRACK = { timer: null };
+
+function v161GuardianTrackLoop() {
+  v161GuardianTrack();
+  if (GTRACK.timer) clearInterval(GTRACK.timer);
+  GTRACK.timer = setInterval(function () {
+    if ((location.hash || '').indexOf('#/guardian') !== 0) { clearInterval(GTRACK.timer); GTRACK.timer = null; return; }
+    v161GuardianTrack();
+  }, 20000);
+}
+
+function v161GuardianTrack() {
+  api('gtrack', { g: GNOTE.tok }).then(function (d) {
+    var box = document.querySelector('#gTrack');
+    if (!box) return;
+    var list = (d && d.banners) || [];
+    if (!list.length) { box.innerHTML = ''; return; }
+    var html = '';
+    list.forEach(function (b) {
+      var done = b.상태 === '완료';
+      html += '<div class="g-track' + (done ? ' done' : '') + '">' +
+        '<div class="gt-main"><div class="gt-t">' + esc(b.텍스트) + '</div>' +
+        '<div class="muted">' + esc(b.개체) + ' · ' + esc(b.회차) + ' ' + esc(b.유형) +
+        (b.남은km !== null && b.남은km !== undefined ? ' · 약 ' + b.남은km + 'km' : '') + '</div></div>' +
+        (b.인증URL ? '<img class="gt-shot" src="' + esc(b.인증URL) + '" alt="인증샷" loading="lazy">' : '') +
+        '</div>';
+    });
+    box.innerHTML = html;
+  }).catch(function () { });
 }
 
 /* ---------------- 스토어 ---------------- */
@@ -8468,6 +8525,419 @@ routes.push([/^#\/coupon\/?$/, viewCoupon, 'coupon']);
   var groups = side.querySelectorAll('.side-group');
   if (groups[3] && !side.querySelector('a[href="#/voucher"]')) groups[3].insertAdjacentHTML('beforeend',
     '<a href="#/voucher" data-nav="voucher">🎟 바우처·회차권</a><a href="#/coupon" data-nav="coupon">🏷 인앱 쿠폰</a>');
+})();
+
+/* ============================================================
+ * v1.6.1 프론트 (H) — 우주펫 위탁 · 1.5km 자체반경 · 자동 배정
+ * ============================================================ */
+
+var WOROO = '우주펫';
+
+function v161WorooFare() {
+  var s = (PD.data && PD.data.settings) || {};
+  return s.우주펫운임 || 10900;
+}
+function v161SelfRadiusKm() {
+  var s = (PD.data && PD.data.settings) || {};
+  return s.자체반경km || 1.5;
+}
+
+/* 핀 팝업 — 자동 추천(1.5km) 표시 + 우주펫 버튼 */
+(function () {
+  if (typeof pdPopupHtml !== 'function') return;
+  var orig = pdPopupHtml;
+  pdPopupHtml = function (s) {
+    var h = orig(s);
+    var auto = s.자동호차 || '';
+    var km = (s.센터거리km === null || s.센터거리km === undefined) ? null : s.센터거리km;
+    var chip = auto ? '<div class="pd-auto">편도 ' + (km === null ? '-' : km + 'km') + ' · 자동 추천 <b>' +
+      (auto === WOROO ? '우주펫 위탁' : auto) + '</b></div>' : '';
+    var wo = '<button class="btn sm" onclick="pdPickVehicle(\'' + s.stop_id + '\',\'' + WOROO + '\')">우주펫</button>';
+    return h.replace(/<\/div>\s*$/, chip + wo + '</div>');
+  };
+})();
+
+/* 1호차/2호차/우주펫 선택 — 우주펫은 경로 최적화 없이 위탁 배정 */
+(function () {
+  var orig = pdPickVehicle;
+  pdPickVehicle = function (stopId, vehicle) {
+    if (vehicle !== WOROO) { orig(stopId, vehicle); return; }
+    var d = PD.data, s = pdStopById(d, stopId);
+    if (!s) return;
+    if (!(d.settings || {}).canAssign) { toast('배정은 팀장 이상만 할 수 있습니다.'); return; }
+    var fare = v161WorooFare();
+    modal('<h3>' + esc(s.개체) + ' · 우주펫 위탁</h3>' +
+      '<div class="muted">' + esc(s.회차) + ' ' + esc(s.구분) + ' · ' + esc(s.주소 || '') + '</div>' +
+      '<div class="muted">편도 ' + (s.센터거리km === null || s.센터거리km === undefined ? '-' : s.센터거리km + 'km') +
+      ' · 예상 운임 <b>' + money(fare) + '원</b> (편도 기준)</div>' +
+      '<div class="muted" style="margin-top:6px">1호차 추천경로에서 자동으로 빠지고, 위탁 건수·운임으로 집계됩니다.</div>' +
+      '<div class="foot"><button class="btn" data-pd-close="1">취소</button>' +
+      '<button class="btn primary" id="woGo">우주펫 위탁 배정</button></div>');
+    $$('[data-pd-close]').forEach(function (b) { b.onclick = closeModal; });
+    var go = document.querySelector('#woGo');
+    if (go) go.onclick = function () {
+      go.disabled = true; go.textContent = '배정 중…';
+      api('pickdrop_assign', { date: d.date, 회차: s.회차, 호차: WOROO, stop_ids: s.stop_id })
+        .then(function (r) {
+          closeModal(); PD.routes = {};
+          toast('우주펫 위탁 ' + r.plan.스톱수 + '건 · 예상 ' + money((r.우주펫 || {}).운임 || fare) + '원');
+          pdLoad(false, true);
+        }).catch(function (e) { go.disabled = false; go.textContent = '우주펫 위탁 배정'; toast(e.message || '배정 실패'); });
+    };
+  };
+})();
+
+/* 경로 설정 모달 — 우주펫은 체크박스+운임 요약으로 간단히 */
+(function () {
+  var orig = pdRouteModal;
+  pdRouteModal = function (roundKey, vehicle, focusDog) {
+    if (vehicle !== WOROO) { orig(roundKey, vehicle, focusDog); return; }
+    var d = PD.data;
+    if (!d) return;
+    var round = pdRound(d, roundKey);
+    if (!round) return;
+    if (!(d.settings || {}).canAssign) { toast('배정은 팀장 이상만 할 수 있습니다.'); return; }
+    var fare = v161WorooFare(), picks = 0;
+    var rows = '';
+    (round.스톱 || []).forEach(function (s) {
+      var far = s.자동호차 === WOROO;
+      var checked = focusDog ? s.dog_id === focusDog : (s.호차 === WOROO || far);
+      if (checked) picks++;
+      rows += '<label class="pd-check"><input type="checkbox" data-wo-pick="' + esc(s.stop_id) + '"' + (checked ? ' checked' : '') + '>' +
+        '<span class="pd-check-t"><b>' + esc(s.개체) + '</b> <span class="muted">' + esc(s.주소 || '') + '</span><br>' +
+        '<span class="muted">편도 ' + (s.센터거리km === null || s.센터거리km === undefined ? '-' : s.센터거리km + 'km') +
+        (far ? ' · 1.5km 초과 자동 추천' : ' · 1.5km 이내') + (s.호차 ? ' · 현재 ' + esc(s.호차) : '') + '</span></span></label>';
+    });
+    modal('<h3>' + esc(round.회차 + ' ' + round.이름) + ' · ' + esc(WOROO) + ' 위탁 배정</h3>' +
+      '<div class="muted">편도 ' + money(fare) + '원 기준으로 건수·예상 운임을 집계합니다. 위탁한 집은 1호차 추천경로에서 자동 제외됩니다.</div>' +
+      '<div class="pd-picks">' + rows + '</div>' +
+      '<div class="foot"><button class="btn" data-pd-close="1">닫기</button>' +
+      '<button class="btn primary" id="woAssign">위탁 배정</button></div>');
+    $$('[data-pd-close]').forEach(function (b) { b.onclick = closeModal; });
+    var go = document.querySelector('#woAssign');
+    if (go) go.onclick = function () {
+      var ids = [];
+      $$('[data-wo-pick]').forEach(function (c) { if (c.checked) ids.push(c.getAttribute('data-wo-pick')); });
+      if (!ids.length) { toast('위탁할 집을 하나 이상 체크해 주세요.'); return; }
+      go.disabled = true; go.textContent = '배정 중…';
+      api('pickdrop_assign', { date: d.date, 회차: roundKey, 호차: WOROO, stop_ids: ids.join(',') })
+        .then(function (r) {
+          closeModal(); PD.routes = {};
+          toast('우주펫 위탁 ' + r.plan.스톱수 + '건 · 예상 ' + money((r.우주펫 || {}).운임 || (ids.length * fare)) + '원');
+          pdLoad(false, true);
+        }).catch(function (e) { go.disabled = false; go.textContent = '위탁 배정'; toast(e.message || '배정 실패'); });
+    };
+  };
+})();
+
+/* 지도 — 센터 반경 1.5km 점선 원 */
+(function () {
+  if (typeof pdMapDraw !== 'function') return;
+  var orig = pdMapDraw;
+  pdMapDraw = function (d) {
+    orig(d);
+    if (!PD.map || typeof L === 'undefined') return;
+    var c = d.center || {};
+    if (!c.lat || !c.lng) return;
+    var km = v161SelfRadiusKm();
+    try {
+      if (PD.woroCircle && PD.woroMap === PD.map) {
+        PD.woroCircle.setRadius(km * 1000);
+      } else {
+        if (PD.woroCircle) { try { PD.map.removeLayer(PD.woroCircle); } catch (e) { } }
+        PD.woroCircle = L.circle([c.lat, c.lng], {
+          radius: km * 1000, color: '#C80808', weight: 2, opacity: 0.7,
+          dashArray: '8 7', fill: true, fillColor: '#C80808', fillOpacity: 0.04
+        }).addTo(PD.map);
+        PD.woroMap = PD.map;
+        try {
+          PD.woroCircle.bindTooltip('자체배송 반경 ' + km + 'km', { permanent: false });
+        } catch (e2) { }
+      }
+    } catch (e3) { }
+  };
+})();
+
+/* 사이드 — 우주펫 요약 + 1.5km 자동 배정 */
+(function () {
+  if (typeof pdRender !== 'function') return;
+  var orig = pdRender;
+  pdRender = function (d, meta) {
+    orig(d, meta);
+    if (!d || PD.round === undefined) return;
+    var side = document.querySelector('#pdSide');
+    if (!side || document.querySelector('#woroSummary')) return;
+    var round = pdRound(d, PD.round);
+    if (!round) return;
+    var far = [], near = 0;
+    (round.스톱 || []).forEach(function (s) {
+      var auto = s.자동호차 || '';
+      if (auto === WOROO) far.push(s);
+      else if (auto === '1호차') near++;
+    });
+    var fare = v161WorooFare();
+    var assigned = 0;
+    (round.스톱 || []).forEach(function (s) { if (s.호차 === WOROO) assigned++; });
+    var html = '<div class="card woro-card" id="woroSummary"><div class="card-t"><span class="dot"></span>🚕 우주펫 위탁' +
+      '<span class="spacer"></span><span class="chip mini">편도 ' + money(fare) + '원</span></div>' +
+      '<div class="row"><span class="chip ok">1호차 추천 ' + near + '</span>' +
+      '<span class="chip warn">우주펫 추천 ' + far.length + '</span>' +
+      '<span class="chip">배정 ' + assigned + ' · 예상 ' + money(assigned * fare) + '원</span>' +
+      '<span class="spacer"></span>' +
+      '<button class="btn sm primary" id="woroAuto">1.5km 자동 배정</button>' +
+      '<button class="btn sm" id="woroManual">위탁 선택</button></div>' +
+      '<div class="muted" style="margin-top:4px">반경 ' + v161SelfRadiusKm() + 'km 이내는 1호차, 초과는 우주펫으로 자동 분류합니다. 핀을 눌러 직접 바꿀 수 있습니다.</div></div>';
+    side.insertAdjacentHTML('afterbegin', html);
+    var b = document.querySelector('#woroAuto');
+    if (b) b.onclick = function () { v161AutoAssign(round.회차); };
+    var m = document.querySelector('#woroManual');
+    if (m) m.onclick = function () { pdRouteModal(round.회차, WOROO, ''); };
+  };
+})();
+
+/** 1.5km 자동 배정 — 1호차(이내) → 우주펫(초과) 순서. */
+function v161AutoAssign(roundKey) {
+  var d = PD.data;
+  if (!d) return;
+  if (!(d.settings || {}).canAssign) { toast('배정은 팀장 이상만 할 수 있습니다.'); return; }
+  toast('1.5km 기준 자동 배정 중…', 2000);
+  api('pickdrop_assign', { date: d.date, 회차: roundKey, 호차: '1호차', mode: '최단거리', auto: 1 })
+    .then(function (r1) {
+      return api('pickdrop_assign', { date: d.date, 회차: roundKey, 호차: WOROO, auto: 1 })
+        .then(function (r2) {
+          PD.routes = {};
+          toast('1호차 ' + r1.plan.스톱수 + '곳 · 우주펫 ' + r2.plan.스톱수 + '건(' +
+            money((r2.우주펫 || {}).운임 || 0) + '원) 배정');
+          pdLoad(false, true);
+        });
+    }).catch(function (e) {
+      /* 1호차 대상이 0곳이어도 우주펫은 배정한다. */
+      if (String(e.message || '').indexOf('대상이 없') >= 0) {
+        api('pickdrop_assign', { date: d.date, 회차: roundKey, 호차: WOROO, auto: 1 })
+          .then(function (r2) {
+            PD.routes = {};
+            toast('우주펫 ' + r2.plan.스톱수 + '건(' + money((r2.우주펫 || {}).운임 || 0) + '원) 배정');
+            pdLoad(false, true);
+          }).catch(function (e2) { toast(e2.message || '자동 배정 실패'); });
+      } else toast(e.message || '자동 배정 실패');
+    });
+}
+
+/* ============================================================
+ * v1.6.1 프론트 (I) — 픽드랍 완료 인증 촬영 · 다음 목적지 안내 · 보호자 인증샷
+ * ============================================================ */
+
+var PDSHOT = { stop: null, stream: null, blob: null, url: '' };
+
+function v161StopLabel(s) {
+  return s.구분 === '드랍' ? '드랍 완료' : '픽업 완료';
+}
+
+/* 완료 버튼 문구·동작 교체 */
+(function () {
+  if (typeof pdStopRow !== 'function') return;
+  var orig = pdStopRow;
+  pdStopRow = function (s, idx) {
+    var h = orig(s, idx);
+    if (s.상태 === '완료') return h;
+    return h.replace(/<button class="btn sm primary" data-pd-done="([^"]+)">완료<\/button>/,
+      '<button class="btn sm primary" data-pd-shot="$1">' + v161StopLabel(s) + '</button>');
+  };
+})();
+
+(function () {
+  if (typeof pdRender !== 'function') return;
+  var orig = pdRender;
+  pdRender = function (d, meta) {
+    orig(d, meta);
+    setTimeout(function () {
+      var btns = document.querySelectorAll('[data-pd-shot]');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].onclick = function () { v161ShotOpen(this.getAttribute('data-pd-shot')); };
+      }
+    }, 0);
+  };
+})();
+
+function v161ShotOpen(stopId) {
+  var d = PD.data, s = pdStopById(d, stopId);
+  if (!s) return;
+  PDSHOT = { stop: s, stream: null, blob: null, url: '' };
+  modal('<h3>' + esc(v161StopLabel(s)) + ' · ' + esc(s.개체) + '</h3>' +
+    '<div class="muted">' + esc(s.회차) + ' ' + esc(s.구분) + ' · ' + esc(s.주소 || '') + '</div>' +
+    '<div class="muted" style="margin-bottom:6px">' + (s.구분 === '드랍' ? '전달·대문 인증' : '차량 켄넬 탑승 인증') + ' 사진을 남겨 주세요.</div>' +
+    '<div class="cap-stage pd-shot-stage"><video id="pdShotV" autoplay muted playsinline></video>' +
+    '<img id="pdShotImg" alt="" hidden><div class="cap-hint" id="pdShotHint">[카메라 열기] 또는 [파일 선택]</div></div>' +
+    '<div class="row" style="margin-top:8px">' +
+    '<button class="btn" id="pdShotCam">📷 카메라 열기</button>' +
+    '<button class="btn" id="pdShotTake" disabled>📸 촬영</button>' +
+    '<label class="btn" style="display:inline-block">파일 선택<input type="file" id="pdShotFile" accept="image/*" hidden></label></div>' +
+    '<label class="f"><span class="l">특이사항(선택)</span><input type="text" id="pdShotNote" placeholder="예: 대문 앞 전달, 보호자 확인"></label>' +
+    '<div class="foot"><button class="btn" data-pd-close="1">닫기</button>' +
+    '<button class="btn primary" id="pdShotGo" disabled>' + esc(v161StopLabel(s)) + ' 저장</button></div>');
+  $$('[data-pd-close]').forEach(function (b) { b.onclick = v161ShotClose; });
+  var cam = document.querySelector('#pdShotCam'); if (cam) cam.onclick = v161ShotCamera;
+  var take = document.querySelector('#pdShotTake'); if (take) take.onclick = v161ShotCapture;
+  var file = document.querySelector('#pdShotFile'); if (file) file.onchange = v161ShotFile;
+  var go = document.querySelector('#pdShotGo'); if (go) go.onclick = v161ShotSubmit;
+}
+
+function v161ShotClose() {
+  try { if (PDSHOT.stream) { var t = PDSHOT.stream.getTracks(); for (var i = 0; i < t.length; i++) t[i].stop(); } } catch (e) { }
+  PDSHOT.stream = null;
+  closeModal();
+}
+
+function v161ShotCamera() {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast('카메라를 열 수 없습니다. [파일 선택]을 사용해 주세요.');
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1080 }, height: { ideal: 1350 } }, audio: false })
+    .then(function (s) {
+      PDSHOT.stream = s;
+      var v = document.querySelector('#pdShotV');
+      if (v) { v.srcObject = s; v.play().catch(function () { }); v.hidden = false; }
+      var hint = document.querySelector('#pdShotHint'); if (hint) hint.textContent = '준비 완료 · [촬영]을 누르세요';
+      var t = document.querySelector('#pdShotTake'); if (t) t.disabled = false;
+    }).catch(function (e) { toast('카메라 오류: ' + (e.message || e) + ' · 파일 선택을 사용해 주세요.'); });
+}
+
+function v161ShotCapture() {
+  var v = document.querySelector('#pdShotV');
+  if (!v || !v.videoWidth) { toast('카메라가 아직 준비되지 않았습니다'); return; }
+  var cv = document.createElement('canvas');
+  var rect = capCropRect(v.videoWidth, v.videoHeight, '4:5');
+  cv.width = rect.w; cv.height = rect.h;
+  var ctx = cv.getContext('2d');
+  ctx.filter = 'brightness(1.06) contrast(1.02)';
+  ctx.drawImage(v, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
+  var done = function (blob) {
+    PDSHOT.blob = blob;
+    var url = ''; try { url = URL.createObjectURL(blob); } catch (e) { }
+    var img = document.querySelector('#pdShotImg');
+    if (img) { img.src = url; img.hidden = false; }
+    var vv = document.querySelector('#pdShotV'); if (vv) vv.hidden = true;
+    var go = document.querySelector('#pdShotGo'); if (go) go.disabled = false;
+    var hint = document.querySelector('#pdShotHint'); if (hint) hint.textContent = '촬영 완료 · 저장을 누르세요';
+  };
+  if (cv.toBlob) cv.toBlob(done, 'image/jpeg', 0.9); else toast('사진 저장을 지원하지 않습니다');
+}
+
+function v161ShotFile(e) {
+  var f = e && e.target && e.target.files ? e.target.files[0] : null;
+  if (!f) return;
+  PDSHOT.blob = f;
+  var url = ''; try { url = URL.createObjectURL(f); } catch (err) { }
+  var img = document.querySelector('#pdShotImg');
+  if (img) { img.src = url; img.hidden = false; }
+  var v = document.querySelector('#pdShotV'); if (v) v.hidden = true;
+  var go = document.querySelector('#pdShotGo'); if (go) go.disabled = false;
+}
+
+function v161ShotSubmit() {
+  var s = PDSHOT.stop;
+  if (!s) return;
+  if (!PDSHOT.blob) { toast('인증 사진을 먼저 촬영해 주세요'); return; }
+  var go = document.querySelector('#pdShotGo');
+  if (go) { go.disabled = true; go.textContent = '업로드 중…'; }
+  var note = (document.querySelector('#pdShotNote') || {}).value || '';
+  capUpload(PDSHOT.blob, { dog_id: s.dog_id, slot: s.구분 === '드랍' ? 'DR' : 'PU', kind: 'photo' })
+    .then(function (r) {
+      return api('pickdrop_complete', { stop_id: s.stop_id, note: note, photo_url: r.url, 호차: s.호차 });
+    }).then(function (r) {
+      v161ShotClose();
+      toast(v161StopLabel(s) + ' · 인증 저장');
+      var roundKey = s.회차, veh = s.호차;
+      pdLoad(false, true);
+      setTimeout(function () { v161NextStopModal(roundKey, veh, s.stop_id); }, 600);
+    }).catch(function (e) {
+      if (go) { go.disabled = false; go.textContent = v161StopLabel(s) + ' 저장'; }
+      toast(e.message || '완료 저장에 실패했습니다');
+    });
+}
+
+/* 다음 미완료 목적지 안내 */
+function v161NextStopModal(roundKey, vehicle, doneId) {
+  var d = PD.data;
+  if (!d) return;
+  var round = pdRound(d, roundKey);
+  if (!round) return;
+  var next = null, after = null;
+  (round.스톱 || []).forEach(function (s) {
+    if (s.stop_id === doneId) return;
+    if (s.상태 === '완료') return;
+    if (vehicle && s.호차 && s.호차 !== vehicle) return;
+    if (after) { if ((num_(s.순번) || 0) < (num_(after.순번) || 0)) after = s; return; }
+    if (!next) next = s;
+  });
+  if (after) next = after;
+  if (!next) {
+    modal('<h3>' + esc(roundKey) + ' 완료</h3><div class="muted">이 회차에 남은 목적지가 없습니다. 수고하셨습니다.</div>' +
+      '<div class="foot"><button class="btn primary" data-pd-close="1">닫기</button></div>');
+    $$('[data-pd-close]').forEach(function (b) { b.onclick = closeModal; });
+    return;
+  }
+  var eta = next.도착예상 || next.예정시각 || '-';
+  var tel = String(next.연락처 || '').replace(/[^0-9+]/g, '');
+  var kUrl = v161DriveLink('kakao', next.개체, next.lat, next.lng);
+  var tUrl = v161DriveLink('tmap', next.개체, next.lat, next.lng);
+  modal('<h3>다음 목적지 안내</h3>' +
+    '<div class="next-card"><div class="next-name">' + esc(next.개체) + ' <span class="muted">' + esc(next.견종 || '') + '</span></div>' +
+    '<div class="next-row">보호자 <b>' + esc(next.보호자 || '') + '</b>' +
+    (tel ? ' <a class="btn sm" href="tel:' + esc(tel) + '">📞 ' + esc(next.연락처) + '</a>' : '') + '</div>' +
+    '<div class="next-row">' + esc(next.주소 || '주소 없음') + '</div>' +
+    '<div class="next-row">예상 도착 <b>' + esc(pdTime(eta)) + '</b> · ' + esc(next.회차) + ' ' + esc(next.구분) +
+    (next.센터거리km !== null && next.센터거리km !== undefined ? ' · 편도 ' + next.센터거리km + 'km' : '') + '</div>' +
+    '<div class="row" style="margin-top:8px"><a class="btn primary" href="' + esc(kUrl) + '">카카오내비</a>' +
+    '<a class="btn" href="' + esc(tUrl) + '">티맵</a>' +
+    '<button class="btn" id="nextMap">지도에서 보기</button></div></div>' +
+    '<div class="foot"><button class="btn primary" data-pd-close="1">확인</button></div>');
+  $$('[data-pd-close]').forEach(function (b) { b.onclick = closeModal; });
+  var mp = document.querySelector('#nextMap');
+  if (mp) mp.onclick = function () {
+    closeModal();
+    try {
+      if (PD.map && next.lat) { PD.map.setView([next.lat, next.lng], 16); }
+      PD.focus = next.stop_id;
+      pdRender(PD.data);
+    } catch (e) { }
+  };
+}
+
+/* 보호자 펫코노트 — 픽업/드랍 인증샷 */
+(function () {
+  if (typeof v161GuardianView !== 'function') return;
+  var orig = v161GuardianView;
+  v161GuardianView = function (tok) {
+    orig(tok);
+    setTimeout(function () {
+      var d = GNOTE.data;
+      if (!d || !d.개체) return;
+      var note = document.querySelector('#gTabNote');
+      if (!note || document.querySelector('#gProof')) return;
+      var html = '<div class="card" id="gProof"><div class="card-t"><span class="dot"></span>안심 인증샷' +
+        '<span class="spacer"></span><span class="muted">픽업·드랍 완료 사진</span></div>';
+      var any = false;
+      d.개체.forEach(function (dog) {
+        var proofs = dog.인증샷 || [];
+        if (!proofs.length) return;
+        any = true;
+        html += '<div class="g-proof-dog"><b>' + esc(dog.이름) + '</b><div class="g-proofs">';
+        proofs.forEach(function (p) {
+          html += '<figure class="g-proof"><img src="' + esc(p.URL) + '" alt="' + esc(p.유형) + '" loading="lazy">' +
+            '<figcaption>' + esc(p.유형) + '<span class="muted"> ' + esc(String(p.시각 || p.날짜).substring(0, 10)) + '</span></figcaption></figure>';
+        });
+        html += '</div></div>';
+      });
+      if (!any) html += '<div class="muted">아직 등록된 인증샷이 없습니다.</div>';
+      html += '</div>';
+      note.insertAdjacentHTML('beforeend', html);
+    }, 0);
+  };
+  for (var i = 0; i < routes.length; i++) {
+    if (String(routes[i][0]).indexOf('guardian') >= 0) routes[i][1] = v161GuardianView;
+  }
 })();
 
 /* ===== v1.6.1 END ===== */
