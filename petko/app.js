@@ -5021,6 +5021,22 @@ var PD_OSRM = 'https://router.project-osrm.org';
 
 function pdNum(v) { return (v === null || v === undefined || v === '') ? null : Number(v); }
 
+/** 서버가 시간 셀을 분율(0.3333)이나 ISO 문자열로 줘도 'HH:MM' 으로 맞춘다. */
+function pdTime(v) {
+  if (v === null || v === undefined || v === '') return '';
+  var s = String(v);
+  var iso = s.match(/T(\d{2}):(\d{2})/);
+  if (iso) return iso[1] + ':' + iso[2];
+  var hm = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (hm) return (hm[1].length < 2 ? '0' : '') + hm[1] + ':' + hm[2];
+  var n = Number(s);
+  if (!isNaN(n) && n >= 0 && n < 1) {
+    var mins = Math.round(n * 24 * 60);
+    return pad2(Math.floor(mins / 60) % 24) + ':' + pad2(mins % 60);
+  }
+  return s;
+}
+
 /** 픽드랍 날짜 칩 — 오늘 / 내일 / 날짜 지정. */
 function pdDateRow(d) {
   var today = d ? d.today : todayStr();
@@ -5148,7 +5164,7 @@ function pdStatusChip(s) {
   if (s.상태 === '미도착') return '<span class="chip bad mini">미도착</span>';
   if (s.특이사항) return '<span class="chip warn mini">특이사항</span>';
   if (s.도착예상 && s.현재지연분 > 0) return '<span class="chip bad mini">' + s.현재지연분 + '분 지남</span>';
-  if (s.도착예상) return '<span class="chip mini">예상 ' + esc(s.도착예상) + '</span>';
+  if (s.도착예상) return '<span class="chip mini">예상 ' + esc(pdTime(s.도착예상)) + '</span>';
   if (!s.호차) return '<span class="chip mini">미배정</span>';
   return '<span class="chip mini">대기</span>';
 }
@@ -5166,7 +5182,7 @@ function pdStopRow(s, idx) {
     '<div class="pd-stop-main">' +
       '<div class="pd-stop-t"><b>' + esc(s.개체) + '</b> <span class="muted">' + esc(s.견종 || '') + '</span> ' + pdStatusChip(s) + '</div>' +
       '<div class="pd-stop-s">' + esc(s.주소 || '주소 없음') + '</div>' +
-      '<div class="pd-stop-m">예정 ' + esc(s.예정시각 || '-') + ' · 예상 ' + esc(s.도착예상 || '-') +
+      '<div class="pd-stop-m">예정 ' + esc(pdTime(s.예정시각) || '-') + ' · 예상 ' + esc(pdTime(s.도착예상) || '-') +
         (s.주행분 ? ' · ' + s.주행분 + '분 ' + (s.거리km ? s.거리km + 'km' : '') : '') + ' ' + pdServiceChip(s) + '</div>' +
       (s.특이사항 ? '<div class="pd-note">⚠ ' + esc(s.특이사항) + '</div>' : '') +
     '</div>' +
@@ -5208,7 +5224,7 @@ function pdSideHtml(d) {
         '<button class="btn sm' + (plan ? '' : ' primary') + '" data-pd-route="' + esc(round.회차 + '|' + x.호차) + '">' +
           (plan ? '경로 다시' : '경로 설정') + '</button></div>';
     if (plan) {
-      html += '<div class="muted" style="margin:-2px 0 6px">출발 ' + esc(plan.출발 || '') + ' · 계산 ' + esc((plan.계산출처 || ''));
+      html += '<div class="muted" style="margin:-2px 0 6px">출발 ' + esc(pdTime(plan.출발)) + ' · 계산 ' + esc((plan.계산출처 || ''));
       if (plan.계산시각) html += ' · ' + esc(String(plan.계산시각).substring(11, 16));
       html += '</div>';
     }
@@ -5338,7 +5354,7 @@ function pdPopupHtml(s) {
   return '<div class="pd-pop"><b>' + esc(s.개체) + '</b> <span class="muted">' + esc(s.회차) + ' ' + esc(s.구분) + '</span><br>' +
     '<span class="muted">' + esc(s.보호자 || '') + ' · ' + esc(s.연락처 || '') + '</span><br>' +
     esc(s.주소 || '주소 없음') + '<br>' +
-    '예정 ' + esc(s.예정시각 || '-') + ' · 예상 ' + esc(s.도착예상 || '-') + ' ' + pdStatusChip(s) +
+    '예정 ' + esc(pdTime(s.예정시각) || '-') + ' · 예상 ' + esc(pdTime(s.도착예상) || '-') + ' ' + pdStatusChip(s) +
     '<div class="row" style="gap:4px;margin-top:6px">' +
       '<button class="btn sm primary" onclick="pdPickVehicle(' + q + s.stop_id + q + ',' + q + '1호차' + q + ')">1호차</button>' +
       '<button class="btn sm" onclick="pdPickVehicle(' + q + s.stop_id + q + ',' + q + '2호차' + q + ')">2호차</button>' +
@@ -5618,7 +5634,7 @@ function pdCompleteModal(stopId) {
   modal('<h3>' + esc(s.개체) + ' · ' + esc(s.회차) + ' ' + esc(s.구분) + ' 완료 체크</h3>' +
     '<div class="kv"><div class="k">보호자</div><div>' + esc(s.보호자 || '') + ' ' + esc(s.연락처 || '') + '</div>' +
     '<div class="k">주소</div><div>' + esc(s.주소 || '') + '</div>' +
-    '<div class="k">예정 / 예상</div><div>' + esc(s.예정시각 || '-') + ' / ' + esc(s.도착예상 || '-') + '</div></div>' +
+    '<div class="k">예정 / 예상</div><div>' + esc(pdTime(s.예정시각) || '-') + ' / ' + esc(pdTime(s.도착예상) || '-') + '</div></div>' +
     '<label class="f"><span class="l">실제 완료 시각</span><input type="time" id="pdDoneTime" value="' + esc(nowHM()) + '"></label>' +
     '<label class="f"><span class="l">특이사항 (기재하면 팀장에게 즉시 알림)</span><textarea id="pdDoneNote" rows="3" placeholder="예: 집 앞 공사로 진입 지연, 보호자에게 안내함"></textarea></label>' +
     '<div class="muted">완료하면 다음 목적지 예상 도착시간을 다시 계산해 알려 드립니다.</div>' +
