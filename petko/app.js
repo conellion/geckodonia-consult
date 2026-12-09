@@ -5105,10 +5105,21 @@ function pdPollStop() {
   if (PD.poll) { clearInterval(PD.poll); PD.poll = null; }
 }
 
-/** 지도를 그리고 데이터를 받는다. quiet=true 면 캐시를 먼저 그리고 조용히 최신화. */
-function pdLoad(quiet) {
+/** 지도를 그리고 데이터를 받는다. force=true 면 진행 중 요청 재사용(apiOnce) 없이 새로 받는다. */
+function pdLoad(quiet, force) {
   /* 라우터가 같은 화면을 두 번 그릴 수 있다 — 진행 중 요청은 apiOnce 가 합치므로 막지 않는다. */
   PD.busy = true;
+  if (force) {
+    /* 쓰기 직후에는 폴링이 물고 있던 옛 응답을 재사용하지 않도록 직접 받아 온다. */
+    api('pickdrop_map', { date: PD.date }).then(function (d) {
+      if (!d) return;
+      PD.data = d; state.pdData = d;
+      try { localStorage.setItem('pd_cache_' + PD.date, JSON.stringify({ t: Date.now(), v: d })); } catch (e) { }
+      pdRender(d, { cached: false });
+      PD.busy = false;
+    }).catch(function () { PD.busy = false; });
+    return;
+  }
   swr('pickdrop_map', { date: PD.date }, function (d, meta) {
     if (!d) return;
     PD.data = d;
@@ -5615,7 +5626,7 @@ function pdAssign(roundKey, vehicle) {
       PD.routes = {};
       toast(r.plan.회차 + ' ' + vehicle + ' · ' + r.plan.모드 + ' ' + (r.plan.스톱수) + '곳 · ' +
         (r.plan.총거리km) + 'km · 주행 ' + (r.plan.총시간분) + '분 배당 완료' + (note ? ' (' + note + ')' : ''));
-      pdLoad(false);
+      pdLoad(false, true);
     }).catch(function (e) {
       if (go) { go.disabled = false; go.textContent = '추천경로 배당'; }
       if (e) toast(e.message || '배당 실패');
@@ -5648,7 +5659,7 @@ function pdCompleteModal(stopId) {
     api('pickdrop_complete', { stop_id: stopId, time: t, note: note }).then(function (r) {
       closeModal();
       pdResultToast(r);
-      pdLoad(false);
+      pdLoad(false, true);
     }).catch(function (e) {
       btn.disabled = false; btn.textContent = '완료 기록';
       if (e) toast(e.message || '완료 기록 실패');
@@ -5680,7 +5691,7 @@ function pdNoteModal(stopId) {
     api('pickdrop_note', { stop_id: stopId, note: text }).then(function (r) {
       closeModal();
       toast(text ? '특이사항 저장 · 팀장 알림' + (r.알림 && r.알림.sent ? ' 발송' : ' 큐 적재') : '특이사항을 지웠습니다');
-      pdLoad(false);
+      pdLoad(false, true);
     }).catch(function (e) { if (e) toast(e.message || '저장 실패'); });
   };
 }
@@ -5691,7 +5702,7 @@ function pdServiceLink(stopId) {
   api('pickdrop_service', { date: d.date, 구분: s.구분, dog_id: s.dog_id, 호차: s.호차, session_id: s.session_id })
     .then(function (r) {
       toast(r.새로담김 ? '픽드랍 이용 항목을 장바구니에 담았습니다.' : '이미 이용 항목이 연결돼 있습니다.');
-      pdLoad(false);
+      pdLoad(false, true);
     }).catch(function (e) { if (e) toast(e.message || '연결 실패'); });
 }
 
@@ -5699,7 +5710,7 @@ function pdReopen(stopId) {
   if (!confirm('완료 기록을 되돌릴까요?')) return;
   api('pickdrop_reopen', { stop_id: stopId }).then(function () {
     toast('완료를 되돌렸습니다.');
-    pdLoad(false);
+    pdLoad(false, true);
   }).catch(function (e) { if (e) toast(e.message || '되돌리기 실패'); });
 }
 
