@@ -5863,6 +5863,8 @@ function pdNoticeHtml(d) {
 
 
 
+
+
 /* ===== v1.6.1 BEGIN ===== */
 /* ============================================================
  * v1.6.1 프론트 (A) — 정식 브랜딩 · iOS PWA · 기능 설명서 · 알림센터 · 채팅
@@ -7780,7 +7782,7 @@ function v161ExecWrap() {
   viewExec();
   setTimeout(function () {
     if ((location.hash || '').indexOf('#/exec') !== 0 && (location.hash || '').indexOf('#/ceo') !== 0) return;
-    var head = document.querySelector('#view .page-h');
+    var head = document.querySelector('#view .page-h') || document.querySelector('#view h1');
     if (!head || document.querySelector('#execVeh')) return;
     api('drive_positions', { date: todayStr() }).then(function (d) {
       var veh = (d && d.vehicles) || [];
